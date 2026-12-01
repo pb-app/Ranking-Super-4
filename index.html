@@ -620,7 +620,7 @@
             <div class="perfil-stats" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #f9fafb; padding: 15px; border-radius: 12px; margin-bottom: 25px; border: 1px solid var(--border);">
                 <div style="background: var(--white); padding: 12px 5px; border-radius: 8px; border-bottom: 3px solid var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
                     <div style="font-size: 1.6rem; font-weight: 700; color: var(--primary);" id="perfilPontos">0</div>
-                    <div style="font-size: 0.7rem; color: var(--gray); text-transform: uppercase; font-weight: 600; margin-top: 3px;">Pontos Exibidos</div>
+                    <div id="perfilPontosRotulo" style="font-size: 0.7rem; color: var(--gray); text-transform: uppercase; font-weight: 600; margin-top: 3px;">Pontos Exibidos</div>
                 </div>
                 <div style="background: var(--white); padding: 12px 5px; border-radius: 8px; border-bottom: 3px solid var(--blue-link); box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
                     <div style="font-size: 1.6rem; font-weight: 700; color: var(--blue-link);" id="perfilTorneios">0</div>
@@ -1123,7 +1123,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v73 🔄
+    v74 🔄
 </div>
     </footer>
 
@@ -1682,7 +1682,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v73";
+        const APP_VERSION = "v74";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -4250,10 +4250,12 @@ let tB_display = tB_data.includes('&')
     let tipoRanking = tipoFiltroRanking.value;
     if(!rankingNome) { tbodyRanking.innerHTML = '<tr><td colspan="5" style="padding: 30px;">Selecione uma categoria...</td></tr>'; return; }
     tbodyRanking.innerHTML = '<tr><td colspan="5" style="padding: 30px;">A carregar ranking...</td></tr>';
+    const tokRanking = window._rankingTok = (window._rankingTok || 0) + 1; // v74: ignora respostas atrasadas de cliques anteriores
     
     let listaBase = [];
     // Força atualização se for a primeira vez ou se o usuário mudou de categoria
     listaBase = await obterRankingCompleto(rankingNome, forcarAtualizacao ? 0 : maxIdadeMs);
+    if (tokRanking !== window._rankingTok) return; // outra seleção já foi pedida depois desta
 
             let lista = [];
             listaBase.forEach(d => { 
@@ -4295,7 +4297,7 @@ let tB_display = tB_data.includes('&')
                 
                 let titulos = jog.titulos || 0; let vitorias = jog.vitorias || 0; let jogos = jog.jogos || 0;
                 let hideAdmin = isLogged ? "" : "hidden";
-                window.rankingExibido.push({ nome: jog.nome, pos: posicaoExibida, pontos: ptsToShow || 0, torneios: jog.torneios || 0, titulos, vitorias, jogos });
+                window.rankingExibido.push({ tipo: tipoRanking, nome: jog.nome, pos: posicaoExibida, pontos: ptsToShow || 0, torneios: jog.torneios || 0, titulos, vitorias, jogos });
 
                 html += `<tr class="${posicaoExibida <= 3 ? 'rk-top rk-' + posicaoExibida : ''}">
                     <td style="font-size: 1.1rem; font-weight:600;">${icone}</td>
@@ -4776,6 +4778,7 @@ if (window.rankingJogadoresCache) {
         alert(`Jogador "${nome}" ainda não tem estatísticas no ranking.`);
         return;
     }
+    window.rotularPontosPerfil && window.rotularPontosPerfil(null);
     abrirPerfilJogador(
         jogador.nome,
         jogador.pontos || 0,
@@ -4799,10 +4802,15 @@ if (window.rankingJogadoresCache) {
             ant.disabled = nav.i <= 0; prox.disabled = nav.i >= nav.lista.length - 1;
             pos.textContent = `Jogador ${nav.i + 1} de ${nav.lista.length}`;
         };
+        window.rotularPontosPerfil = function(it) {
+            const r = document.getElementById('perfilPontosRotulo'); if (!r) return;
+            r.textContent = it && it.tipo === 'ouro' ? 'Pontos (Chave Ouro)' : it && it.tipo === 'prata' ? 'Pontos (Chave Prata)' : 'Pontos (Geral)';
+        };
         window.abrirPerfilRanking = function(i) {
             window.perfilNav = { lista: window.rankingExibido || [], i: i };
             const it = window.perfilNav.lista[i]; if (!it) return;
             abrirPerfilJogador(it.nome, it.pontos, it.torneios, it.titulos, it.vitorias, it.jogos);
+            window.rotularPontosPerfil(it);
         };
         window.navegarPerfil = function(delta) {
             const nav = window.perfilNav; if (!nav) return;
@@ -4811,6 +4819,7 @@ if (window.rankingJogadoresCache) {
             nav.i = novo;
             const it = nav.lista[novo];
             abrirPerfilJogador(it.nome, it.pontos, it.torneios, it.titulos, it.vitorias, it.jogos);
+            window.rotularPontosPerfil(it);
         };
         document.getElementById('btnPerfilAnterior').addEventListener('click', () => navegarPerfil(-1));
         document.getElementById('btnPerfilProximo').addEventListener('click', () => navegarPerfil(1));
@@ -4835,6 +4844,28 @@ if (window.rankingJogadoresCache) {
         updateAuthUI();
 
         if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(err => console.log('Erro no motor', err)); }); }
+
+        // ===== v74: aviso de nova versão (sem precisar tocar no 🔄) =====
+        (function () {
+            if (!('serviceWorker' in navigator)) return;
+            const tinhaControlador = !!navigator.serviceWorker.controller; // na 1ª instalação não há o que avisar
+            let avisado = false;
+            function mostrarAviso() {
+                if (avisado) return; avisado = true;
+                const b = document.createElement('div');
+                b.id = 'avisoNovaVersao';
+                b.setAttribute('role', 'status');
+                b.style.cssText = 'position:fixed; left:50%; bottom:56px; transform:translateX(-50%); z-index:100050; display:flex; align-items:center; gap:10px; width:max-content; max-width:calc(100vw - 24px); background:#1f2937; color:#fff; padding:10px 12px 10px 16px; border-radius:999px; box-shadow:0 6px 20px rgba(0,0,0,.3); font-size:.88rem; font-weight:600;';
+                b.innerHTML = '<span style="white-space:nowrap;">🆕 Nova versão disponível</span><button type="button" id="avisoNovaVersaoOk" style="background:#f26522; color:#fff; border:0; border-radius:999px; padding:7px 14px; font-weight:700; cursor:pointer;">Atualizar</button><button type="button" id="avisoNovaVersaoX" aria-label="Fechar aviso" style="background:transparent; color:#9ca3af; border:0; font-size:1rem; cursor:pointer; padding:4px 6px;">✕</button>';
+                document.body.appendChild(b);
+                document.getElementById('avisoNovaVersaoOk').onclick = () => { window.location.reload(); };
+                document.getElementById('avisoNovaVersaoX').onclick = () => b.remove();
+            }
+            navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinhaControlador) mostrarAviso(); });
+            const procurar = () => { navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {}); };
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') procurar(); }); // ao voltar para o app
+            setInterval(procurar, 30 * 60 * 1000); // e a cada 30 min com o app aberto
+        })();
 
         // --- LÓGICA DE INSTALAÇÃO DO PWA (AUTOMÁTICA E MANUAL) ---
         let promptInstalacao = null; 
