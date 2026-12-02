@@ -50,6 +50,10 @@ body.sem-cursor{cursor:none}
 .p1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .p2{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:#cbd5e1}
 .tbd{color:#64748b;font-style:italic;font-weight:500}
+.av{width:1.18em;height:1.18em;border-radius:50%;vertical-align:-.24em;margin-right:.3em;background:#1f2937;box-shadow:0 0 0 1px rgba(255,255,255,.28)}
+.av.ini{display:inline-block;text-align:center;overflow:hidden;box-shadow:none}
+.av.ini b{display:block;font-size:.5em;line-height:2.36;font-weight:800;color:#fff}
+.cn .av{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.25em;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
 .amp{font-style:normal;color:#64748b;margin:0 .15em}
 .sd{font-style:normal;font-size:.62em;font-weight:900;padding:.1em .4em;border-radius:6px;margin-left:.45em;vertical-align:middle}
 .sd.s1{background:#fef3c7;color:#b45309}.sd.s2{background:#e2e8f0;color:#334155}
@@ -237,6 +241,33 @@ const fasesJogos = f => (f && (f.jogos || f)) || [];
 const temGrupos = c => /Grupos|Super 4/.test((c && c.formato) || '');
 const isSuper4 = c => /Super 4/.test((c && c.formato) || '');
 const ehBye = n => /BYE/.test(n || '');
+/* fotos dos jogadores (miniaturas 56px feitas na hora; desligue com ?fotos=0) */
+const FOTOS = QS.get('fotos') !== '0';
+const FOTO = {};
+const CORES_AV = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
+const av = n => {
+  if (!FOTOS) return ''; const k = String(n == null ? '' : n).trim();
+  if (FOTO[k]) return '<img class="av" alt="" src="' + FOTO[k] + '">';
+  if (!Object.keys(FOTO).length || !k || ehBye(k) || aguard(k)) return ''; // sem nenhuma foto carregada, não desenha nada
+  const pt = k.split(/\s+/); let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+  return '<span class="av ini" style="background:' + CORES_AV[h % 8] + '"><b>' + esc(((pt[0] || '?')[0] + (pt.length > 1 ? pt[pt.length - 1][0] : '')).toUpperCase()) + '</b></span>'; // sem foto: iniciais, só para manter o alinhamento
+};
+function prepararFotos(itens) {
+  if (!FOTOS) return;
+  itens.forEach(x => {
+    if (!x || !x.foto || FOTO[x.nome]) return;
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 56; const m = Math.min(im.width, im.height) || 1;
+        c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 56, 56);
+        FOTO[x.nome] = c.toDataURL('image/jpeg', 0.75);
+        clearTimeout(prepararFotos.t); prepararFotos.t = setTimeout(() => { if (!S.anim && S.iniciou) render(); }, 500); // redesenha quando as miniaturas ficam prontas
+      } catch (e) { }
+    };
+    im.src = x.foto;
+  });
+}
 const aguard = n => !n || /Aguardando/.test(n);
 
 /* ---------------- estado ---------------- */
@@ -270,8 +301,8 @@ function equipeHTML(nome, modo) {
   if (ehBye(nome)) return '<span class="tbd">BYE — avança direto 🚀</span>';
   if (aguard(nome)) return '<span class="tbd">Aguardando…</span>';
   const ps = String(nome).split('&').map(s => s.trim()).filter(Boolean);
-  if (ps.length > 1 && modo === 'pilha') return `<span class="p1">${esc(ps[0])}${badge(ps[0])}</span><span class="p2">${esc(ps[1])}${badge(ps[1])}</span>`;
-  return `<span class="p1">${ps.map(p => esc(p) + badge(p)).join('<i class="amp">/</i>')}</span>`;
+  if (ps.length > 1 && modo === 'pilha') return `<span class="p1">${av(ps[0])}${esc(ps[0])}${badge(ps[0])}</span><span class="p2">${av(ps[1])}${esc(ps[1])}${badge(ps[1])}</span>`;
+  return `<span class="p1">${ps.map(p => av(p) + esc(p) + badge(p)).join('<i class="amp">/</i>')}</span>`;
 }
 const nomeCurto = n => String(n || '').split('&').map(s => s.trim()).join(' / ');
 
@@ -394,7 +425,7 @@ function htmlInscricoes(opt = {}) {
   const fatia = it.slice(S.pg * pag.size, (S.pg + 1) * pag.size);
   const prev = S.prevInsc; const cur = new Set(it.map(x => x.key));
   const cards = fatia.map(x => {
-    const nm = x.l.length > 1 ? `<span class="p1">${esc(x.l[0])}</span><span class="p2">${esc(x.l[1])}</span>` : `<span class="p1">${esc(x.l[0])}</span>`;
+    const nm = x.l.length > 1 ? `<span class="p1">${av(x.l[0])}${esc(x.l[0])}</span><span class="p2">${av(x.l[1])}${esc(x.l[1])}</span>` : `<span class="p1">${av(x.l[0])}${esc(x.l[0])}</span>`;
     const sd = x.seed === 1 ? '<em class="sd s1">C1</em>' : x.seed === 2 ? '<em class="sd s2">C2</em>' : '';
     const novo = prev && !prev.has(x.key) ? ' novo' : '';
     return `<div class="icard${novo}" style="height:${bh}px"><span class="n">${pad2(x.k + 1)}</span><div class="nm">${nm}</div>${sd}</div>`;
@@ -668,7 +699,7 @@ async function mostrarSino(jg) {
 async function mostrarCampeao(chave, info) {
   const unico = !(S.camp.fasesPrata || []).length; const ps = String(info.campeao).split('&').map(s => s.trim());
   const ov = $('#overlay'); const t = unico ? 'CAMPEÃO' : (chave === 'Ouro' ? 'CAMPEÃO • CHAVE OURO' : 'CAMPEÃO • CHAVE PRATA');
-  ov.innerHTML = `<div class="tf">${chave === 'Ouro' ? '🏆' : '🥈'}</div><div class="ct">${t}</div><div class="cn">${ps.map(p => `<div>${esc(p)}</div>`).join('')}</div><div class="cv">Vice-campeão: ${esc(nomeCurto(info.vice))}</div>`;
+  ov.innerHTML = `<div class="tf">${chave === 'Ouro' ? '🏆' : '🥈'}</div><div class="ct">${t}</div><div class="cn">${ps.map(p => `<div>${av(p)}${esc(p)}</div>`).join('')}</div><div class="cv">Vice-campeão: ${esc(nomeCurto(info.vice))}</div>`;
   ov.classList.remove('sino'); ov.classList.add('on'); Confete.iniciar(11000);
   for (let i = 0; i < 16 && !S.skip; i++) await sleep(1000); // ~16s
   Confete.parar(); ov.classList.remove('on');
@@ -730,7 +761,7 @@ async function iniciarFirebase() {
     const c = snap.data(); onCamp(c); setConexao(true);
     if (c.ranking && c.ranking !== rankingCarregado) {
       rankingCarregado = c.ranking;
-      getDocs(collection(db, 'rankings', c.ranking, 'jogadores')).then(s => { const r = {}; s.forEach(d => { const x = d.data(); r[x.nome] = x.pontos || 0; }); S.rank = r; }).catch(() => {});
+      getDocs(collection(db, 'rankings', c.ranking, 'jogadores')).then(s => { const r = {}, fs = []; s.forEach(d => { const x = d.data(); r[x.nome] = x.pontos || 0; if (x.foto) fs.push({ nome: x.nome, foto: x.foto }); }); S.rank = r; prepararFotos(fs); }).catch(() => {});
     }
   }, erro);
   onSnapshot(query(collection(db, 'campeonatos', ID, 'inscritos'), orderBy('dataCriacao', 'asc')), snap => onInscritos(snap.docs.map(d => d.data())), erro);
@@ -757,6 +788,8 @@ async function escolherCampeonato(db, { collection, query, orderBy, getDocs }) {
 /* ======================= DEMO (simulação) ======================= */
 async function iniciarDemo(tipo) {
   const NOMES = ['Rafael Lima', 'Bruno Costa', 'Carla Mendes', 'Diego Alves', 'Eduarda Rocha', 'Fábio Nunes', 'Gabriela Souza', 'Henrique Dias', 'Isabela Prado', 'João Pedro', 'Karina Melo', 'Lucas Ferreira', 'Mariana Teixeira', 'Nicolas Barros', 'Olívia Campos', 'Paulo Henrique', 'Quésia Ramos', 'Ricardo Moura', 'Sabrina Lopes', 'Thiago Martins', 'Úrsula Pires', 'Vitor Hugo', 'Wesley Cardoso', 'Yasmin Duarte', 'Zeca Pagodinho', 'Amanda Reis', 'Breno Salles', 'Camila Vidal', 'Daniel Faria', 'Elisa Pacheco', 'Felipe Araújo', 'Giovana Lacerda'];
+  const svgFoto = (n, i) => { const cor = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'][i % 8]; return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="' + cor + '"/><circle cx="60" cy="46" r="22" fill="#fff" fill-opacity=".85"/><ellipse cx="60" cy="110" rx="38" ry="30" fill="#fff" fill-opacity=".85"/></svg>'); };
+  prepararFotos(NOMES.filter((n, i) => i % 10 < 7).map((n, i) => ({ nome: n, foto: svgFoto(n, i) })));
   const sup = tipo === 'super4', elim = tipo === 'elim';
   const formato = sup ? 'Super 4 (Ouro e Prata)' : elim ? 'Apenas Eliminatórias' : 'Grupos + Eliminatórias';
   const nIns = sup ? 24 : elim ? 11 : 12;

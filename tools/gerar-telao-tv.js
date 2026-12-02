@@ -96,7 +96,7 @@ async function iniciarFirebase() {
       if (mudou) { ultCamp = jc; onCamp(c); }
       if (c.ranking && c.ranking !== rankingCarregado) {
         rankingCarregado = c.ranking;
-        fsLista('rankings/' + c.ranking + '/jogadores').then(l => { const r = {}; l.forEach(x => { r[x.data.nome] = x.data.pontos || 0; }); S.rank = r; }).catch(() => {});
+        fsLista('rankings/' + c.ranking + '/jogadores').then(l => { const r = {}, fs = []; l.forEach(x => { r[x.data.nome] = x.data.pontos || 0; if (x.data.foto) fs.push({ nome: x.data.nome, foto: x.data.foto }); }); S.rank = r; prepararFotos(fs); }).catch(() => {});
       }
       const seguranca = c.atualizadoEm ? 600000 : 90000; // sem carimbo (app antigo): confere a cada 90 s
       if (mudou || ultListas === 0 || Date.now() - ultListas > seguranca) { await baixarListas(c); ultListas = Date.now(); }
