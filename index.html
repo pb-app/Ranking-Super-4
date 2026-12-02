@@ -1843,6 +1843,7 @@
                 // Atualiza o botão de visualização dos inscritos (se ele existir na tela)
                 if (btnMostrar) { btnMostrar.textContent = "👥 Ver Lista de Inscritos"; }
             }
+            { const av = document.getElementById('avisoChaves'); if (av) { if (!isLogged) av.classList.add('hidden'); else if (!detailsSection.classList.contains('hidden') && torneioAbertoData && !(torneioAbertoData.sorteados || []).length) av.classList.remove('hidden'); } }
             { const mr = document.getElementById('menuAcoesRanking'); if (mr && window.fecharMenuAcoes) window.fecharMenuAcoes(); }
         }
 
@@ -1967,7 +1968,7 @@
             document.getElementById('detalhe-formato-torneio').textContent = camp.formato;
             listSection.classList.add('hidden'); createSection.style.display = 'none'; detailsSection.classList.remove('hidden');
             
-            document.getElementById('avisoChaves').classList.remove('hidden');
+            document.getElementById('avisoChaves').classList.toggle('hidden', !isLogged); // só o organizador vê o aviso
             ultimaFaseMata = 1; faseAtualUI = 0;
             window.definirAba('inscritos', true); // as abas controlam o que aparece (v37)
 
