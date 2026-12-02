@@ -564,7 +564,28 @@
     <!-- Perfil Viewer -->
     <div id="modalImportar" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1001; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.45); padding: 12px; box-sizing: border-box;">
         <div style="background: var(--white); border-radius: 16px; width: 100%; max-width: 760px; max-height: calc(100dvh - 24px); overflow-y: auto; padding: 22px 20px 18px; box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
-            <h3 style="margin: 0 0 4px; color: var(--dark);">📋 Importar lista de inscritos</h3>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+                <h3 style="margin: 0; color: var(--dark);">📋 Importar lista de inscritos</h3>
+                <button type="button" id="impBtnComoUsar" class="btn btn-outline" style="padding: 5px 10px; font-size: 0.8rem; white-space: nowrap;" aria-expanded="false">❓ Como usar</button>
+            </div>
+            <div id="impComoUsar" class="hidden" style="border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 8px 0 12px; font-size: 0.86rem; color: var(--dark); line-height: 1.5; background: #f9fafb;">
+                <p style="margin: 0 0 8px;"><strong>Como funciona</strong> — você cola a lista inteira e o app inscreve todo mundo de uma vez. São 3 passos:</p>
+                <p style="margin: 0 0 4px;"><strong>1. Cole os nomes</strong>, um por linha (do WhatsApp ou de planilha). Números, traços e emojis são ignorados.</p>
+                <ul style="margin: 0 0 8px; padding-left: 20px;">
+                    <li><strong>Cabeça de chave:</strong> escreva <strong>C1</strong> ou <strong>C2</strong> no fim da linha (ou use ⭐ e 🌟).</li>
+                    <li><strong>Duplas:</strong> os dois nomes na mesma linha, separados por <strong>e</strong>, <strong>/</strong>, <strong>&amp;</strong>, <strong>+</strong> ou <strong>;</strong> — ex.: <em>João Silva e Pedro Alves</em>.</li>
+                    <li><strong>Individual (Super 4):</strong> um nome por linha.</li>
+                </ul>
+                <p style="margin: 0 0 4px;"><strong>2. Confira.</strong> Toque em <em>Conferir nomes</em>; nada é inscrito ainda. O app compara com o ranking:</p>
+                <ul style="margin: 0 0 8px; padding-left: 20px;">
+                    <li>✅ <strong>no ranking</strong> — achou o jogador, pode seguir.</li>
+                    <li>⚠️ <strong>confira</strong> — nome parecido (sobrenome faltando, apelido). Escolha na caixinha: é o jogador do ranking ou <em>outra pessoa</em>.</li>
+                    <li>🆕 <strong>novo</strong> — não existe no ranking. Se for alguém antigo escrito diferente, use a caixinha “🔎 É…”.</li>
+                    <li>⛔ <strong>ignorado</strong> — já inscrito no torneio, repetido na lista ou o mesmo jogador nas duas vagas.</li>
+                </ul>
+                <p style="margin: 0 0 8px;"><strong>Dicas:</strong> toque no nome para corrigir ou pôr o sobrenome (Enter confirma). Se o mesmo nome aparece duas vezes (dois “João”), o app sugere o outro João do ranking e deixa a linha desmarcada — marque só se for outra pessoa. Desmarque quem não deve entrar e ajuste ⭐/🌟 no seletor da direita. No topo, deixe o número de <em>⚠️ para conferir</em> em zero.</p>
+                <p style="margin: 0;"><strong>3. Inscreva.</strong> Toque em <em>Inscrever N</em>. Errou algo no texto? Use <em>← Editar texto</em> antes de confirmar.</p>
+            </div>
             <p id="impAjuda" style="margin: 0 0 12px; color: var(--gray); font-size: 0.88rem;">Cole um nome por linha (de planilha ou WhatsApp). Numeração e marcadores são ignorados. Para cabeça de chave, escreva <strong>C1</strong> ou <strong>C2</strong> no fim da linha.</p>
             <div id="impPasso1">
                 <textarea id="impTexto" class="form-control" rows="10" placeholder="1. João Silva&#10;2. Maria Souza C1&#10;3. Pedro Alves" style="width: 100%; box-sizing: border-box; background: var(--white); font-family: inherit;"></textarea>
@@ -1102,7 +1123,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v71 🔄
+    v73 🔄
 </div>
     </footer>
 
@@ -1661,7 +1682,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v71";
+        const APP_VERSION = "v73";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -2529,11 +2550,12 @@ window.jogosSalvos = novosJogosSalvos;
 
             function abrir() {
                 if (!isLogged || !torneioAbertoId) return;
-                $('impTexto').value = ''; $('impPasso1').classList.remove('hidden'); $('impPasso2').classList.add('hidden');
+                $('impTexto').value = ''; $('impPasso1').classList.remove('hidden'); $('impPasso2').classList.add('hidden'); $('impComoUsar').classList.add('hidden'); $('impBtnComoUsar').textContent = '❓ Como usar'; $('impBtnComoUsar').setAttribute('aria-expanded', 'false');
                 modal.classList.remove('hidden'); setTimeout(() => $('impTexto').focus(), 50);
             }
             const fechar = () => modal.classList.add('hidden');
             $('btnImportarInscritos').addEventListener('click', abrir);
+            $('impBtnComoUsar').addEventListener('click', () => { const c = $('impComoUsar'), aberto = c.classList.toggle('hidden') === false; $('impBtnComoUsar').setAttribute('aria-expanded', aberto ? 'true' : 'false'); $('impBtnComoUsar').textContent = aberto ? '✖ Fechar ajuda' : '❓ Como usar'; });
             $('impCancelar1').addEventListener('click', fechar);
             $('impVoltar').addEventListener('click', () => { $('impPasso2').classList.add('hidden'); $('impPasso1').classList.remove('hidden'); });
             $('impAnalisar').addEventListener('click', () => { if (!$('impTexto').value.trim()) { window.toast('Cole a lista de nomes primeiro.', 'aviso'); return; } analisar(); });
