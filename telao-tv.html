@@ -50,6 +50,10 @@ body.sem-cursor{cursor:none}
 .p1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .p2{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:#cbd5e1}
 .tbd{color:#64748b;font-style:italic;font-weight:500}
+.av{width:1.18em;height:1.18em;border-radius:50%;vertical-align:-.24em;margin-right:.3em;background:#1f2937;box-shadow:0 0 0 1px rgba(255,255,255,.28)}
+.av.ini{display:inline-block;text-align:center;overflow:hidden;box-shadow:none}
+.av.ini b{display:block;font-size:.5em;line-height:2.36;font-weight:800;color:#fff}
+.cn .av{width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:.25em;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
 .amp{font-style:normal;color:#64748b;margin:0 .15em}
 .sd{font-style:normal;font-size:.62em;font-weight:900;padding:.1em .4em;border-radius:6px;margin-left:.45em;vertical-align:middle}
 .sd.s1{background:#fef3c7;color:#b45309}.sd.s2{background:#e2e8f0;color:#334155}
@@ -394,6 +398,47 @@ var fasesJogos = function (f) { return (f && (f.jogos || f)) || []; };
 var temGrupos = function (c) { return /Grupos|Super 4/.test((c && c.formato) || ''); };
 var isSuper4 = function (c) { return /Super 4/.test((c && c.formato) || ''); };
 var ehBye = function (n) { return /BYE/.test(n || ''); };
+/* fotos dos jogadores (miniaturas 56px feitas na hora; desligue com ?fotos=0) */
+var FOTOS = QS.get('fotos') !== '0';
+var FOTO = {};
+var CORES_AV = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
+var av = function (n) {
+    if (!FOTOS)
+        return '';
+    var k = String(n == null ? '' : n).trim();
+    if (FOTO[k])
+        return '<img class="av" alt="" src="' + FOTO[k] + '">';
+    if (!Object.keys(FOTO).length || !k || ehBye(k) || aguard(k))
+        return ''; // sem nenhuma foto carregada, não desenha nada
+    var pt = k.split(/\s+/);
+    var h = 0;
+    for (var i = 0; i < k.length; i++)
+        h = (h * 31 + k.charCodeAt(i)) >>> 0;
+    return '<span class="av ini" style="background:' + CORES_AV[h % 8] + '"><b>' + esc(((pt[0] || '?')[0] + (pt.length > 1 ? pt[pt.length - 1][0] : '')).toUpperCase()) + '</b></span>'; // sem foto: iniciais, só para manter o alinhamento
+};
+function prepararFotos(itens) {
+    if (!FOTOS)
+        return;
+    itens.forEach(function (x) {
+        if (!x || !x.foto || FOTO[x.nome])
+            return;
+        var im = new Image();
+        im.onload = function () {
+            try {
+                var c = document.createElement('canvas');
+                c.width = c.height = 56;
+                var m = Math.min(im.width, im.height) || 1;
+                c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 56, 56);
+                FOTO[x.nome] = c.toDataURL('image/jpeg', 0.75);
+                clearTimeout(prepararFotos.t);
+                prepararFotos.t = setTimeout(function () { if (!S.anim && S.iniciou)
+                    render(); }, 500); // redesenha quando as miniaturas ficam prontas
+            }
+            catch (e) { }
+        };
+        im.src = x.foto;
+    });
+}
 var aguard = function (n) { return !n || /Aguardando/.test(n); };
 /* ---------------- estado ---------------- */
 var S = {
@@ -431,8 +476,8 @@ function equipeHTML(nome, modo) {
         return '<span class="tbd">Aguardando…</span>';
     var ps = String(nome).split('&').map(function (s) { return s.trim(); }).filter(Boolean);
     if (ps.length > 1 && modo === 'pilha')
-        return "<span class=\"p1\">".concat(esc(ps[0])).concat(badge(ps[0]), "</span><span class=\"p2\">").concat(esc(ps[1])).concat(badge(ps[1]), "</span>");
-    return "<span class=\"p1\">".concat(ps.map(function (p) { return esc(p) + badge(p); }).join('<i class="amp">/</i>'), "</span>");
+        return "<span class=\"p1\">".concat(av(ps[0])).concat(esc(ps[0])).concat(badge(ps[0]), "</span><span class=\"p2\">").concat(av(ps[1])).concat(esc(ps[1])).concat(badge(ps[1]), "</span>");
+    return "<span class=\"p1\">".concat(ps.map(function (p) { return av(p) + esc(p) + badge(p); }).join('<i class="amp">/</i>'), "</span>");
 }
 var nomeCurto = function (n) { return String(n || '').split('&').map(function (s) { return s.trim(); }).join(' / '); };
 /* ---------------- grupos e classificação ---------------- */
@@ -634,7 +679,7 @@ function htmlInscricoes(opt) {
     var prev = S.prevInsc;
     var cur = new Set(it.map(function (x) { return x.key; }));
     var cards = fatia.map(function (x) {
-        var nm = x.l.length > 1 ? "<span class=\"p1\">".concat(esc(x.l[0]), "</span><span class=\"p2\">").concat(esc(x.l[1]), "</span>") : "<span class=\"p1\">".concat(esc(x.l[0]), "</span>");
+        var nm = x.l.length > 1 ? "<span class=\"p1\">".concat(av(x.l[0])).concat(esc(x.l[0]), "</span><span class=\"p2\">").concat(av(x.l[1])).concat(esc(x.l[1]), "</span>") : "<span class=\"p1\">".concat(av(x.l[0])).concat(esc(x.l[0]), "</span>");
         var sd = x.seed === 1 ? '<em class="sd s1">C1</em>' : x.seed === 2 ? '<em class="sd s2">C2</em>' : '';
         var novo = prev && !prev.has(x.key) ? ' novo' : '';
         return "<div class=\"icard".concat(novo, "\" style=\"height:").concat(bh, "px\"><span class=\"n\">").concat(pad2(x.k + 1), "</span><div class=\"nm\">").concat(nm, "</div>").concat(sd, "</div>");
@@ -1241,7 +1286,7 @@ function mostrarCampeao(chave, info) {
                     ps = String(info.campeao).split('&').map(function (s) { return s.trim(); });
                     ov = $('#overlay');
                     t = unico ? 'CAMPEÃO' : (chave === 'Ouro' ? 'CAMPEÃO • CHAVE OURO' : 'CAMPEÃO • CHAVE PRATA');
-                    ov.innerHTML = "<div class=\"tf\">".concat(chave === 'Ouro' ? '🏆' : '🥈', "</div><div class=\"ct\">").concat(t, "</div><div class=\"cn\">").concat(ps.map(function (p) { return "<div>".concat(esc(p), "</div>"); }).join(''), "</div><div class=\"cv\">Vice-campe\u00E3o: ").concat(esc(nomeCurto(info.vice)), "</div>");
+                    ov.innerHTML = "<div class=\"tf\">".concat(chave === 'Ouro' ? '🏆' : '🥈', "</div><div class=\"ct\">").concat(t, "</div><div class=\"cn\">").concat(ps.map(function (p) { return "<div>".concat(av(p)).concat(esc(p), "</div>"); }).join(''), "</div><div class=\"cv\">Vice-campe\u00E3o: ").concat(esc(nomeCurto(info.vice)), "</div>");
                     ov.classList.remove('sino');
                     ov.classList.add('on');
                     Confete.iniciar(11000);
@@ -1486,7 +1531,8 @@ function iniciarFirebase() {
                             }
                             if (c.ranking && c.ranking !== rankingCarregado) {
                                 rankingCarregado = c.ranking;
-                                fsLista('rankings/' + c.ranking + '/jogadores').then(function (l) { var r = {}; l.forEach(function (x) { r[x.data.nome] = x.data.pontos || 0; }); S.rank = r; }).catch(function () { });
+                                fsLista('rankings/' + c.ranking + '/jogadores').then(function (l) { var r = {}, fs = []; l.forEach(function (x) { r[x.data.nome] = x.data.pontos || 0; if (x.data.foto)
+                                    fs.push({ nome: x.data.nome, foto: x.data.foto }); }); S.rank = r; prepararFotos(fs); }).catch(function () { });
                             }
                             seguranca = c.atualizadoEm ? 600000 : 90000;
                             if (!(mudou || ultListas === 0 || Date.now() - ultListas > seguranca)) return [3 /*break*/, 3];
@@ -1624,13 +1670,15 @@ function iniciarDemo(tipo) {
                 });
             });
         }
-        var NOMES, sup, elim, formato, nIns, camp, insc, jogos, pausa, esperaAnim, todos, i, emb, fases, novaChave, avancar, placar, relogio, salvar, times, fs, gr, ids_1, _a, _b, _c, id, a, b, e_7_1, cls, ouro_1, prata_1;
+        var NOMES, svgFoto, sup, elim, formato, nIns, camp, insc, jogos, pausa, esperaAnim, todos, i, emb, fases, novaChave, avancar, placar, relogio, salvar, times, fs, gr, ids_1, _a, _b, _c, id, a, b, e_7_1, cls, ouro_1, prata_1;
         var e_7, _d;
         var _this = this;
         return __generator(this, function (_e) {
             switch (_e.label) {
                 case 0:
                     NOMES = ['Rafael Lima', 'Bruno Costa', 'Carla Mendes', 'Diego Alves', 'Eduarda Rocha', 'Fábio Nunes', 'Gabriela Souza', 'Henrique Dias', 'Isabela Prado', 'João Pedro', 'Karina Melo', 'Lucas Ferreira', 'Mariana Teixeira', 'Nicolas Barros', 'Olívia Campos', 'Paulo Henrique', 'Quésia Ramos', 'Ricardo Moura', 'Sabrina Lopes', 'Thiago Martins', 'Úrsula Pires', 'Vitor Hugo', 'Wesley Cardoso', 'Yasmin Duarte', 'Zeca Pagodinho', 'Amanda Reis', 'Breno Salles', 'Camila Vidal', 'Daniel Faria', 'Elisa Pacheco', 'Felipe Araújo', 'Giovana Lacerda'];
+                    svgFoto = function (n, i) { var cor = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'][i % 8]; return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="' + cor + '"/><circle cx="60" cy="46" r="22" fill="#fff" fill-opacity=".85"/><ellipse cx="60" cy="110" rx="38" ry="30" fill="#fff" fill-opacity=".85"/></svg>'); };
+                    prepararFotos(NOMES.filter(function (n, i) { return i % 10 < 7; }).map(function (n, i) { return ({ nome: n, foto: svgFoto(n, i) }); }));
                     sup = tipo === 'super4', elim = tipo === 'elim';
                     formato = sup ? 'Super 4 (Ouro e Prata)' : elim ? 'Apenas Eliminatórias' : 'Grupos + Eliminatórias';
                     nIns = sup ? 24 : elim ? 11 : 12;
