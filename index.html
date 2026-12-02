@@ -766,16 +766,35 @@
     </div>
 
     <!-- Modal Zerar Ranking -->
-    <div id="modalZerarRanking" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1200; display: flex; justify-content: center; align-items: center;">
-        <div style="background: var(--white); padding: 2.5rem; border-radius: 16px; width: 90%; max-width: 400px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
-            <h3 style="margin-bottom: 1rem; color: #ef4444; font-size: 1.4rem;">⚠️ Zerar Ranking</h3>
-            <p style="margin-bottom: 1.5rem; color: var(--dark); font-size: 1rem;">O que você deseja zerar na categoria <br><strong id="zerarCategoriaNome" style="color: var(--primary); font-size: 1.2rem;"></strong>?</p>
-            
-            <button onclick="executarZerarRanking('tudo')" class="btn" style="width: 100%; background: #ef4444; margin-bottom: 12px; box-shadow: none;">🗑️ Zerar TUDO (Geral, Ouro e Prata)</button>
-            <button onclick="executarZerarRanking('ouro')" class="btn btn-outline" style="width: 100%; margin-bottom: 12px; border-color: #d97706; color: #d97706 !important;">🏆 Zerar APENAS Ouro</button>
-            <button onclick="executarZerarRanking('prata')" class="btn btn-outline" style="width: 100%; margin-bottom: 20px; border-color: #64748b; color: #64748b !important;">🥈 Zerar APENAS Prata</button>
-            
+    <div id="modalZerarRanking" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1200; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.4); padding: 12px; box-sizing: border-box;">
+        <div style="background: var(--white); padding: 1.8rem 1.5rem; border-radius: 16px; width: 100%; max-width: 420px; max-height: calc(100dvh - 24px); overflow-y: auto; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.15); box-sizing: border-box;">
+            <h3 style="margin-bottom: 0.6rem; color: var(--dark); font-size: 1.35rem;">📦 Encerrar período</h3>
+            <p style="margin-bottom: 1rem; color: var(--gray); font-size: 0.9rem;">Categoria <strong id="zerarCategoriaNome" style="color: var(--primary);"></strong><br>O ranking é <strong>guardado no histórico</strong> e só depois os pontos são zerados.</p>
+            <label for="encerrarPeriodo" style="display:block; text-align:left; font-size:0.8rem; font-weight:600; color:var(--gray); margin-bottom:4px;">Nome do período (aparece no histórico)</label>
+            <input id="encerrarPeriodo" type="text" class="form-control" maxlength="40" style="width:100%; box-sizing:border-box; margin-bottom: 14px;">
+            <button onclick="executarEncerrarPeriodo('ouro')" class="btn btn-outline" style="width: 100%; margin-bottom: 10px; border-color: #d97706; color: #d97706 !important;">🏆 Encerrar mês — OURO</button>
+            <button onclick="executarEncerrarPeriodo('prata')" class="btn btn-outline" style="width: 100%; margin-bottom: 10px; border-color: #64748b; color: #64748b !important;">🥈 Encerrar mês — PRATA</button>
+            <button onclick="executarEncerrarPeriodo('temporada')" class="btn" style="width: 100%; margin-bottom: 14px; box-shadow: none;"><span style="display:block; text-align:center;">📦 Encerrar TEMPORADA<br><span style="font-size:0.72rem; font-weight:500;">guarda Geral, Ouro e Prata e zera tudo</span></span></button>
+            <details style="text-align:left; margin-bottom: 14px;">
+                <summary style="cursor:pointer; font-size:0.8rem; color:#ef4444;">Zerar SEM guardar histórico (cuidado)</summary>
+                <div style="padding-top:10px;">
+                    <button onclick="executarZerarRanking('tudo')" class="btn" style="width: 100%; background: #ef4444; margin-bottom: 8px; box-shadow: none; font-size:0.85rem;">🗑️ Zerar TUDO (Geral, Ouro e Prata)</button>
+                    <button onclick="executarZerarRanking('ouro')" class="btn btn-outline" style="width: 100%; margin-bottom: 8px; border-color: #d97706; color: #d97706 !important; font-size:0.85rem;">Zerar APENAS Ouro</button>
+                    <button onclick="executarZerarRanking('prata')" class="btn btn-outline" style="width: 100%; border-color: #64748b; color: #64748b !important; font-size:0.85rem;">Zerar APENAS Prata</button>
+                </div>
+            </details>
             <button onclick="fecharModalZerar()" class="btn btn-outline" style="width: 100%; border-color: var(--border);">Cancelar</button>
+        </div>
+    </div>
+
+    <!-- Histórico de períodos -->
+    <div id="modalHistoricoPeriodos" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1150; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.4); padding: 12px; box-sizing: border-box;">
+        <div style="background: var(--white); border-radius: 16px; width: 100%; max-width: 560px; max-height: calc(100dvh - 24px); overflow-y: auto; padding: 1.4rem 1.2rem; box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom: 4px;">
+                <h3 id="histTitulo" style="margin:0; color: var(--dark); font-size: 1.25rem;">📜 Histórico</h3>
+                <button type="button" id="histFechar" class="btn btn-outline" style="padding: 5px 12px; font-size: 0.85rem;">Fechar</button>
+            </div>
+            <div id="histCorpo" style="margin-top: 10px; font-size: 0.92rem; color: var(--dark);"></div>
         </div>
     </div>
 
@@ -969,10 +988,11 @@
                     <button id="btnMenuAcoesRanking" type="button" class="btn btn-outline menu-acoes-btn" style="height: 48px;" aria-haspopup="true" aria-expanded="false" onclick="toggleMenuAcoes(event, 'menuAcoesRanking')">Ações <span class="seta">▾</span></button>
                     <div class="menu-acoes-lista" role="menu">
                         <button id="btnBaixarRanking" type="button" role="menuitem" class="acao-item"><span class="ai">📄</span><span>Baixar PDF</span></button>
+                        <button id="btnHistoricoRanking" type="button" role="menuitem" class="acao-item"><span class="ai">📜</span><span>Histórico de períodos</span></button>
                         <button id="btnGerenciarRankings" type="button" role="menuitem" class="acao-item hidden"><span class="ai">⚙</span><span>Gerenciar categorias</span></button>
                         <button id="btnUnificarRanking" type="button" role="menuitem" class="acao-item hidden" title="Juntar jogadores repetidos"><span class="ai">🧹</span><span>Duplicados</span></button>
                         <button id="btnBackupJson" type="button" role="menuitem" class="acao-item hidden" title="Baixar uma cópia de segurança de todos os dados"><span class="ai">💾</span><span>Backup</span></button>
-                        <button id="btnZerarRanking" type="button" role="menuitem" class="acao-item perigo hidden"><span class="ai">⚠️</span><span>Zerar ranking</span></button>
+                        <button id="btnZerarRanking" type="button" role="menuitem" class="acao-item hidden" title="Guarda o ranking no histórico e zera os pontos"><span class="ai">📦</span><span>Encerrar período</span></button>
                     </div>
                 </div>
             </div>
@@ -1123,7 +1143,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v74 🔄
+    v75 🔄
 </div>
     </footer>
 
@@ -1434,7 +1454,7 @@
     <script nomodule>document.addEventListener('DOMContentLoaded', function(){ var d=document.createElement('div'); d.style.cssText='position:fixed;left:0;right:0;top:0;background:#7f1d1d;color:#fff;font:16px sans-serif;padding:14px;z-index:99999'; d.innerHTML='⚠️ Este navegador é antigo demais para o aplicativo completo. Para usar na TV, abra o Telão: <a href="telao-tv.html" style="color:#fde68a;font-weight:bold">telao-tv.html</a><br><small>'+navigator.userAgent+'</small>'; document.body.appendChild(d); });</script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getFirestore, collection, addDoc as _addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, doc, updateDoc as _updateDoc, getDocs, setDoc as _setDoc, getDoc, deleteDoc as _deleteDoc, collectionGroup, increment } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc as _addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, doc, updateDoc as _updateDoc, getDocs, setDoc as _setDoc, getDoc, deleteDoc as _deleteDoc, collectionGroup, increment, where } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
         import { getDatabase, ref, onValue, onDisconnect, set } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 
@@ -1682,7 +1702,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v74";
+        const APP_VERSION = "v75";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -4250,7 +4270,7 @@ let tB_display = tB_data.includes('&')
     let tipoRanking = tipoFiltroRanking.value;
     if(!rankingNome) { tbodyRanking.innerHTML = '<tr><td colspan="5" style="padding: 30px;">Selecione uma categoria...</td></tr>'; return; }
     tbodyRanking.innerHTML = '<tr><td colspan="5" style="padding: 30px;">A carregar ranking...</td></tr>';
-    const tokRanking = window._rankingTok = (window._rankingTok || 0) + 1; // v74: ignora respostas atrasadas de cliques anteriores
+    const tokRanking = window._rankingTok = (window._rankingTok || 0) + 1; // v75: ignora respostas atrasadas de cliques anteriores
     
     let listaBase = [];
     // Força atualização se for a primeira vez ou se o usuário mudou de categoria
@@ -4452,12 +4472,104 @@ tipoFiltroRanking.addEventListener('change', () => {
             let rankingNome = (filtroRanking.options[filtroRanking.selectedIndex] || {}).text;
             if (!rankingNome) { alert("Selecione uma categoria primeiro."); return; }
             document.getElementById('zerarCategoriaNome').textContent = rankingNome;
+            { const pi = document.getElementById('encerrarPeriodo'); pi.value = periodoSugerido(); pi.dataset.auto = '1'; pi.oninput = () => { pi.dataset.auto = ''; }; }
             document.getElementById('modalZerarRanking').classList.remove('hidden');
         });
 
         window.fecharModalZerar = function() {
             document.getElementById('modalZerarRanking').classList.add('hidden');
         };
+
+        // ===== v75: encerrar período (guarda o ranking no histórico e só então zera) =====
+        const MESES_PT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        function periodoSugerido() { // até o dia 10 sugere o mês anterior (fechamento costuma ser no começo do mês seguinte)
+            const h = new Date(); if (h.getDate() <= 10) h.setMonth(h.getMonth() - 1);
+            return MESES_PT[h.getMonth()] + '/' + h.getFullYear();
+        }
+        function montarLista(docs, campo) { // [{nome,pos,pontos,...}] já com empate estilo ITF
+            const arr = docs.map(d => ({ nome: d.nome, pontos: Number(d[campo]) || 0, torneios: d.torneios || 0, titulos: d.titulos || 0, vitorias: d.vitorias || 0, jogos: d.jogos || 0 })).filter(x => x.pontos > 0).sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome, 'pt-BR'));
+            let pos = 1, ant = -1; arr.forEach((x, i) => { if (x.pontos !== ant) { pos = i + 1; ant = x.pontos; } x.pos = pos; });
+            if (campo !== 'pontos') arr.forEach(x => { delete x.torneios; delete x.titulos; delete x.vitorias; delete x.jogos; });
+            return arr;
+        }
+        window.executarEncerrarPeriodo = async function(tipo) {
+            const categoria = (filtroRanking.options[filtroRanking.selectedIndex] || {}).text;
+            if (!categoria) return;
+            const inp = document.getElementById('encerrarPeriodo');
+            const periodo = (inp.dataset.auto === '1' && tipo === 'temporada' ? 'Temporada ' + new Date().getFullYear() : inp.value.trim());
+            if (!periodo) { window.toast('Dê um nome ao período.', 'aviso'); inp.focus(); return; }
+            const rotulo = tipo === 'ouro' ? 'Ouro · ' + periodo : tipo === 'prata' ? 'Prata · ' + periodo : periodo;
+            const btn = document.getElementById('btnZerarRanking'), btnHtml = btn.innerHTML;
+            let docs;
+            try { const snap = await getDocs(collection(db, "rankings", categoria, "jogadores")); docs = []; snap.forEach(d => { const x = d.data(); x.id = d.id; docs.push(x); }); }
+            catch (e) { alert('Não consegui ler o ranking: ' + e.message); return; }
+            const ranking = {};
+            if (tipo === 'temporada') { ranking.geral = montarLista(docs, 'pontos'); ranking.ouro = montarLista(docs, 'pontosOuro'); ranking.prata = montarLista(docs, 'pontosPrata'); }
+            else ranking[tipo] = montarLista(docs, tipo === 'ouro' ? 'pontosOuro' : 'pontosPrata');
+            const total = Object.values(ranking).reduce((a, l) => a + l.length, 0);
+            if (!total) { alert('Não há pontos para guardar neste período. Nada foi alterado.'); return; }
+            const resumo = Object.entries(ranking).map(([k, l]) => `${k === 'geral' ? 'Geral' : k === 'ouro' ? 'Ouro' : 'Prata'}: ${l.length} jogador(es)`).join(' · ');
+            if (!await confirmar(`Guardar "${rotulo}" (${categoria}) no histórico e depois zerar ${tipo === 'temporada' ? 'TODOS os pontos' : 'os pontos ' + (tipo === 'ouro' ? 'Ouro' : 'Prata')}?\n${resumo}`, { perigo: true, ok: 'Guardar e zerar' })) return;
+            fecharModalZerar();
+            btn.innerHTML = '<span class="ai">⏳</span><span>Guardando...</span>'; btn.disabled = true;
+            try {
+                // 1º guarda o histórico; se falhar, NADA é zerado
+                try { await addDoc(collection(db, "historicoRankings"), { categoria, tipo, rotulo, periodo, criadoEm: Date.now(), ranking }); }
+                catch (e) { alert('Não consegui guardar o histórico, então NADA foi zerado.\n(' + (e.code || e.message) + ')\nVerifique a regra "historicoRankings" no Firebase.'); return; }
+                await Promise.all(docs.map(d => {
+                    const up = tipo === 'temporada' ? { pontos: 0, pontosOuro: 0, pontosPrata: 0, torneios: 0, titulos: 0, titulosOuro: 0, titulosPrata: 0, vices: 0, vitorias: 0, jogos: 0 } : (tipo === 'ouro' ? { pontosOuro: 0 } : { pontosPrata: 0 });
+                    return updateDoc(doc(db, "rankings", categoria, "jogadores", d.id), up);
+                }));
+                window.toast('Período guardado no histórico e pontos zerados ✅', 'ok');
+                carregarRanking(true);
+            } catch (err) { alert('Erro ao zerar (o histórico já foi guardado): ' + err.message); }
+            finally { btn.innerHTML = btnHtml; btn.disabled = false; }
+        };
+
+        // Histórico: lista os períodos guardados da categoria e abre cada um
+        window.abrirHistoricoRanking = async function() {
+            const categoria = (filtroRanking.options[filtroRanking.selectedIndex] || {}).text;
+            const modal = document.getElementById('modalHistoricoPeriodos'), corpo = document.getElementById('histCorpo');
+            if (!categoria) { alert('Selecione uma categoria primeiro.'); return; }
+            document.getElementById('histTitulo').textContent = '📜 Histórico · ' + categoria;
+            modal.classList.remove('hidden'); corpo.innerHTML = 'Carregando…';
+            const fmt = (ms) => new Date(ms).toLocaleDateString('pt-BR');
+            const ic = (t) => t === 'ouro' ? '🏆' : t === 'prata' ? '🥈' : '📦';
+            let regs = [];
+            try { const snap = await getDocs(query(collection(db, "historicoRankings"), where("categoria", "==", categoria))); snap.forEach(d => { const x = d.data(); x.id = d.id; regs.push(x); }); }
+            catch (e) { corpo.innerHTML = '<p>Não consegui carregar o histórico agora.</p>'; console.log(e); return; }
+            regs.sort((a, b) => (b.criadoEm || 0) - (a.criadoEm || 0));
+            const lista = () => {
+                document.getElementById('histTitulo').textContent = '📜 Histórico · ' + categoria;
+                if (!regs.length) { corpo.innerHTML = '<p style="color:var(--gray);">Nenhum período encerrado ainda nesta categoria. Quando o organizador usar <strong>Ações → Encerrar período</strong>, o ranking fica guardado aqui.</p>'; return; }
+                corpo.innerHTML = regs.map((r, i) => {
+                    const l = (r.ranking && (r.ranking.geral || r.ranking.ouro || r.ranking.prata)) || [];
+                    const campeao = l[0] ? ` · 🥇 ${esc(l[0].nome)}` : '';
+                    return `<button type="button" data-i="${i}" class="hist-item" style="display:block; width:100%; text-align:left; background:var(--white); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:8px; cursor:pointer; color:var(--dark);"><strong>${ic(r.tipo)} ${esc(r.rotulo)}</strong><br><span style="font-size:0.8rem; color:var(--gray);">${fmt(r.criadoEm)}${campeao}</span></button>`;
+                }).join('');
+                corpo.querySelectorAll('.hist-item').forEach(b => b.onclick = () => detalhe(regs[+b.dataset.i]));
+            };
+            const detalhe = (r, aba) => {
+                const abas = Object.keys(r.ranking || {}), atual = aba && r.ranking[aba] ? aba : abas[0];
+                const nomeAba = (k) => k === 'geral' ? 'Geral' : k === 'ouro' ? 'Ouro' : 'Prata';
+                const l = (r.ranking && r.ranking[atual]) || [];
+                const medalha = (pos) => pos === 1 ? '🥇' : pos === 2 ? '🥈' : pos === 3 ? '🥉' : pos + 'º';
+                document.getElementById('histTitulo').textContent = ic(r.tipo) + ' ' + r.rotulo;
+                corpo.innerHTML = `<button type="button" id="histVoltar" class="btn btn-outline" style="padding:4px 10px; font-size:0.8rem; margin-bottom:8px;">← Períodos</button>
+                    <div style="font-size:0.8rem; color:var(--gray); margin-bottom:8px;">${esc(r.categoria)} · encerrado em ${fmt(r.criadoEm)}</div>
+                    ${abas.length > 1 ? `<div style="display:flex; gap:6px; margin-bottom:10px;">${abas.map(k => `<button type="button" class="btn ${k === atual ? '' : 'btn-outline'} hist-aba" data-k="${k}" style="padding:4px 12px; font-size:0.82rem;">${nomeAba(k)}</button>`).join('')}</div>` : ''}
+                    <table style="width:100%; border-collapse:collapse; text-align:left;"><thead><tr style="color:var(--gray); font-size:0.75rem;"><th style="padding:4px 6px;">POS</th><th style="padding:4px 6px;">JOGADOR</th><th style="padding:4px 6px; text-align:right;">PONTOS</th></tr></thead><tbody>${l.map(x => `<tr style="border-top:1px solid var(--border);"><td style="padding:7px 6px; white-space:nowrap;">${medalha(x.pos)}</td><td style="padding:7px 6px; font-weight:${x.pos <= 3 ? 700 : 500};">${esc(x.nome)}</td><td style="padding:7px 6px; text-align:right; font-weight:700;">${x.pontos}</td></tr>`).join('')}</tbody></table>
+                    ${isLogged ? '<div style="margin-top:14px; text-align:right;"><button type="button" id="histExcluir" class="btn btn-outline" style="padding:4px 10px; font-size:0.78rem; color:#ef4444; border-color:#ef4444;">🗑 Excluir este registro</button></div>' : ''}`;
+                document.getElementById('histVoltar').onclick = lista;
+                corpo.querySelectorAll('.hist-aba').forEach(b => b.onclick = () => detalhe(r, b.dataset.k));
+                const ex = document.getElementById('histExcluir');
+                if (ex) ex.onclick = async () => { if (!await confirmar('Excluir o registro "' + r.rotulo + '" do histórico? Isso não tem volta.', { perigo: true, ok: 'Excluir' })) return; try { await deleteDoc(doc(db, "historicoRankings", r.id)); regs = regs.filter(x => x.id !== r.id); lista(); } catch (e) { alert('Erro ao excluir: ' + e.message); } };
+            };
+            lista();
+        };
+        document.getElementById('btnHistoricoRanking').addEventListener('click', () => window.abrirHistoricoRanking());
+        document.getElementById('histFechar').addEventListener('click', () => document.getElementById('modalHistoricoPeriodos').classList.add('hidden'));
+        document.getElementById('modalHistoricoPeriodos').addEventListener('mousedown', (e) => { if (e.target.id === 'modalHistoricoPeriodos') e.target.classList.add('hidden'); });
 
         window.executarZerarRanking = async function(tipo) {
             let rankingNome = (filtroRanking.options[filtroRanking.selectedIndex] || {}).text;
@@ -4845,7 +4957,7 @@ if (window.rankingJogadoresCache) {
 
         if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(err => console.log('Erro no motor', err)); }); }
 
-        // ===== v74: aviso de nova versão (sem precisar tocar no 🔄) =====
+        // ===== v75: aviso de nova versão (sem precisar tocar no 🔄) =====
         (function () {
             if (!('serviceWorker' in navigator)) return;
             const tinhaControlador = !!navigator.serviceWorker.controller; // na 1ª instalação não há o que avisar
