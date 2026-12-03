@@ -811,6 +811,18 @@
         </div>
     </div>
 
+    <input type="file" id="envFotoArquivo" accept="image/*" style="display:none">
+    <div id="modalFotosPendentes" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1150; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.4); padding: 12px; box-sizing: border-box;">
+        <div style="background: var(--white); border-radius: 16px; width: 100%; max-width: 560px; max-height: calc(100dvh - 24px); overflow-y: auto; padding: 1.4rem 1.2rem; box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom: 4px;">
+                <h3 style="margin:0; color: var(--dark); font-size: 1.25rem;">📥 Fotos pendentes</h3>
+                <button type="button" id="fotosPendFechar" class="btn btn-outline" style="padding: 5px 12px; font-size: 0.85rem;">Fechar</button>
+            </div>
+            <p style="color: var(--gray); font-size:.85rem; margin: 4px 0 10px;">A foto só muda no perfil depois que você aprovar.</p>
+            <div id="fotosPendCorpo" style="font-size: 0.92rem; color: var(--dark);"></div>
+        </div>
+    </div>
+
     <div id="modalHistoricoPeriodos" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1150; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.4); padding: 12px; box-sizing: border-box;">
         <div style="background: var(--white); border-radius: 16px; width: 100%; max-width: 560px; max-height: calc(100dvh - 24px); overflow-y: auto; padding: 1.4rem 1.2rem; box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.15);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom: 4px;">
@@ -1012,6 +1024,7 @@
                     <div class="menu-acoes-lista" role="menu">
                         <button id="btnBaixarRanking" type="button" role="menuitem" class="acao-item"><span class="ai">📄</span><span>Baixar PDF</span></button>
                         <button id="btnHistoricoRanking" type="button" role="menuitem" class="acao-item"><span class="ai">📜</span><span>Histórico de períodos</span></button>
+                        <button id="btnFotosPendentes" type="button" role="menuitem" class="acao-item hidden" title="Fotos enviadas pelos jogadores aguardando aprovação"><span class="ai">📥</span><span>Fotos pendentes<b id="fotosPendBadge" style="display:none; margin-left:6px; background:#ef4444; color:#fff; border-radius:999px; padding:0 7px; font-size:.75rem;"></b></span></button>
                         <button id="btnGerenciarRankings" type="button" role="menuitem" class="acao-item hidden"><span class="ai">⚙</span><span>Gerenciar categorias</span></button>
                         <button id="btnUnificarRanking" type="button" role="menuitem" class="acao-item hidden" title="Juntar jogadores repetidos"><span class="ai">🧹</span><span>Duplicados</span></button>
                         <button id="btnBackupJson" type="button" role="menuitem" class="acao-item hidden" title="Baixar uma cópia de segurança de todos os dados"><span class="ai">💾</span><span>Backup</span></button>
@@ -1167,7 +1180,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v78 🔄
+    v79 🔄
 </div>
     </footer>
 
@@ -1737,7 +1750,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v78";
+        const APP_VERSION = "v79";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -1825,7 +1838,7 @@
             const colsAcao = document.querySelectorAll('.col-acao-admin');
             const btnsZerar = document.getElementById('btnZerarRanking');
             const btnGerenciar = document.getElementById('btnGerenciarRankings');
-            const btnUnif = document.getElementById('btnUnificarRanking'); const btnBk = document.getElementById('btnBackupJson');
+            const btnUnif = document.getElementById('btnUnificarRanking'); const btnBk = document.getElementById('btnBackupJson'); const btnFp = document.getElementById('btnFotosPendentes');
             const btnMostrar = document.getElementById('btnMostrarInscritos');
 
             if (isLogged) {
@@ -1838,18 +1851,19 @@
                 if(!document.getElementById('ranking-section').classList.contains('hidden')){
                     btnsZerar.classList.remove('hidden');
                     btnGerenciar.classList.remove('hidden');
-                    btnUnif.classList.remove('hidden'); btnBk.classList.remove('hidden');
+                    btnUnif.classList.remove('hidden'); btnBk.classList.remove('hidden'); btnFp.classList.remove('hidden');
+                    if (window.atualizarContagemFotos && Date.now() - (window._fotosPendTs || 0) > 300000) { window._fotosPendTs = Date.now(); window.atualizarContagemFotos(); }
                 } else {
                     btnsZerar.classList.add('hidden');
                     btnGerenciar.classList.add('hidden');
-                    btnUnif.classList.add('hidden'); btnBk.classList.add('hidden');
+                    btnUnif.classList.add('hidden'); btnBk.classList.add('hidden'); btnFp.classList.add('hidden');
                 }
             } else {
                 btnLogin.classList.remove('hidden'); userMenu.classList.add('hidden'); createSection.style.display = 'none';
                 colsAcao.forEach(col => col.classList.add('hidden'));
                 btnsZerar.classList.add('hidden');
                 btnGerenciar.classList.add('hidden');
-                btnUnif.classList.add('hidden'); btnBk.classList.add('hidden');
+                btnUnif.classList.add('hidden'); btnBk.classList.add('hidden'); btnFp.classList.add('hidden');
                 
                 // Atualiza o botão de visualização dos inscritos (se ele existir na tela)
                 if (btnMostrar) { btnMostrar.textContent = "👥 Ver Lista de Inscritos"; }
@@ -4432,10 +4446,83 @@ tipoFiltroRanking.addEventListener('change', () => {
             document.getElementById('modalEditPlayer').classList.remove('hidden');
         };
         // v65: toque na foto do perfil — organizador troca a foto; visitante vê como enviar a foto pelo WhatsApp
-        window.CONTATOS_FOTO = [{ nome: 'Ageu', tel: '5519993433701' }, { nome: 'Bruninho', tel: '5519992721906' }, { nome: 'Gabriela', tel: '5519997112090' }, { nome: 'Milena', tel: '5519991678386' }];
+        // v79: visitante envia a foto direto pelo app; ela fica em "fotosPendentes" até um organizador aprovar
+        window.enviarFotoParaAprovacao = function (nome) {
+            const catRank = (filtroRanking.options[filtroRanking.selectedIndex] || {}).text || '';
+            const catTorneio = (typeof torneioAbertoData !== 'undefined' && torneioAbertoData && torneioAbertoData.ranking) || '';
+            const categoria = window.perfilNav ? catRank : (catTorneio || catRank);
+            const pj = ((window.rankingDadosCache || {})[categoria] || []).find(j => j.nome === nome);
+            if (!pj || !pj.id || !categoria) { window.toast('Não foi possível identificar o jogador. Abra o perfil pela aba Ranking e tente de novo.', 'erro'); return; }
+            let env = []; try { env = JSON.parse(localStorage.getItem('fotosEnviadas') || '[]').filter(x => Date.now() - x.t < 86400000); } catch (e) {}
+            if (env.some(x => x.k === categoria + '|' + pj.id && Date.now() - x.t < 43200000)) { window.dialogo({ titulo: '⏳ Foto já enviada', msg: 'Você já enviou uma foto para este perfil. Aguarde a aprovação da organização.', semCancelar: true, ok: 'Entendi' }); return; }
+            if (env.filter(x => Date.now() - x.t < 3600000).length >= 3) { window.toast('Muitos envios seguidos. Tente de novo mais tarde.', 'aviso'); return; }
+            const inp = document.getElementById('envFotoArquivo'); inp.value = '';
+            inp.onchange = async () => {
+                const f = inp.files && inp.files[0]; if (!f) return;
+                try {
+                    const foto = await window.processarFotoJogador(f); inp.value = ''; if (!foto) return;
+                    window.toast('Enviando foto...', 'aviso');
+                    await addDoc(collection(db, 'fotosPendentes'), { categoria: categoria, jogadorId: pj.id, nome: pj.nome, foto: foto, criadoEm: serverTimestamp() });
+                    env.push({ k: categoria + '|' + pj.id, t: Date.now() }); try { localStorage.setItem('fotosEnviadas', JSON.stringify(env)); } catch (e) {}
+                    window.dialogo({ titulo: '✅ Foto enviada!', msg: 'Assim que a organização aprovar, ela aparece no seu perfil.', semCancelar: true, ok: 'Ok' });
+                } catch (err) { console.log(err); window.toast('Não foi possível enviar a foto agora. Tente de novo mais tarde.', 'erro'); }
+            };
+            inp.click(); // precisa acontecer direto no toque do usuário
+        };
+        // v79: organizador revisa as fotos enviadas (aprovar grava no perfil; recusar descarta)
+        window._fotosPend = [];
+        window.atualizarContagemFotos = async function () {
+            if (!isLogged) return;
+            try { const sn = await getDocs(collection(db, 'fotosPendentes')); window._fotosPend = sn.docs.map(d => Object.assign({ _id: d.id }, d.data())); window._fotosPendTs = Date.now(); } catch (e) { console.log(e); return; }
+            const n = window._fotosPend.length, bd = document.getElementById('fotosPendBadge'); if (!bd) return;
+            bd.textContent = n; bd.style.display = n ? 'inline-block' : 'none';
+        };
+        window.abrirFotosPendentes = async function () {
+            const m = document.getElementById('modalFotosPendentes'), corpo = document.getElementById('fotosPendCorpo');
+            m.classList.remove('hidden'); window.fecharMenuAcoes && window.fecharMenuAcoes();
+            corpo.innerHTML = '<p style="color:var(--gray);">Carregando...</p>';
+            await window.atualizarContagemFotos();
+            const lista = (window._fotosPend || []).slice().sort((a, b) => ((a.criadoEm && a.criadoEm.seconds) || 0) - ((b.criadoEm && b.criadoEm.seconds) || 0));
+            if (!lista.length) { corpo.innerHTML = '<p style="color:var(--gray); text-align:center; padding:18px 0;">Nenhuma foto aguardando aprovação. 🎉</p>'; return; }
+            corpo.innerHTML = '';
+            for (const it of lista) {
+                let atual = null, existe = true;
+                try { const sn = await getDoc(doc(db, 'rankings', it.categoria, 'jogadores', it.jogadorId)); existe = sn.exists(); atual = existe ? sn.data() : null; } catch (e) {}
+                const card = document.createElement('div'); card.style.cssText = 'border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px;';
+                const dt = it.criadoEm && it.criadoEm.seconds ? new Date(it.criadoEm.seconds * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+                card.innerHTML = '<div style="font-weight:700;">' + esc(it.nome || '') + ' <span style="font-weight:400; color:var(--gray); font-size:.8rem;">· ' + esc(it.categoria || '') + (dt ? ' · ' + dt : '') + '</span></div>' +
+                    '<div style="display:flex; align-items:center; gap:16px; margin:10px 0; flex-wrap:wrap;">' +
+                    '<div style="text-align:center; font-size:.75rem; color:var(--gray);">' + window.avatarHTML(atual ? atual.nome : it.nome, atual && atual.foto, 84, 0) + '<div>Atual</div></div>' +
+                    '<div style="font-size:1.4rem; color:var(--gray);">➜</div>' +
+                    '<div style="text-align:center; font-size:.75rem; color:var(--gray);">' + window.avatarHTML(it.nome, it.foto, 84, 0) + '<div>Nova</div></div></div>' +
+                    (existe ? '' : '<div style="color:#b91c1c; font-size:.82rem; margin-bottom:8px;">Este jogador não está mais no ranking (foi renomeado ou excluído). Só dá para recusar.</div>') +
+                    '<div style="display:flex; gap:8px;"><button type="button" class="btn btn-ap" style="flex:1; background:#16a34a; border-color:#16a34a; color:#fff;"' + (existe ? '' : ' disabled') + '>✅ Aprovar</button><button type="button" class="btn btn-outline btn-rc" style="flex:1; color:#ef4444; border-color:#ef4444;">❌ Recusar</button></div>';
+                const remover = () => { card.remove(); window._fotosPend = window._fotosPend.filter(x => x._id !== it._id); const n = window._fotosPend.length, bd = document.getElementById('fotosPendBadge'); bd.textContent = n; bd.style.display = n ? 'inline-block' : 'none'; if (!n) corpo.innerHTML = '<p style="color:var(--gray); text-align:center; padding:18px 0;">Nenhuma foto aguardando aprovação. 🎉</p>'; };
+                card.querySelector('.btn-ap').addEventListener('click', async (e) => {
+                    const b = e.currentTarget; b.disabled = true; b.textContent = 'Aprovando...';
+                    try {
+                        await updateDoc(doc(db, 'rankings', it.categoria, 'jogadores', it.jogadorId), { foto: it.foto });
+                        await deleteDoc(doc(db, 'fotosPendentes', it._id));
+                        const c = (window.rankingDadosCache || {})[it.categoria]; if (c) { const j = c.find(x => x.id === it.jogadorId); if (j) j.foto = it.foto; }
+                        const jt = (window.rankingJogadoresCache || {})[it.nome]; if (jt) jt.foto = it.foto;
+                        window.toast('Foto aprovada!', 'ok'); remover();
+                        if (c && !document.getElementById('ranking-section').classList.contains('hidden')) carregarRanking(false, Infinity);
+                    } catch (err) { console.log(err); b.disabled = false; b.textContent = '✅ Aprovar'; window.toast('Erro ao aprovar a foto.', 'erro'); }
+                });
+                card.querySelector('.btn-rc').addEventListener('click', async (e) => {
+                    const b = e.currentTarget; b.disabled = true;
+                    try { await deleteDoc(doc(db, 'fotosPendentes', it._id)); window.toast('Foto recusada.', 'aviso'); remover(); }
+                    catch (err) { console.log(err); b.disabled = false; window.toast('Erro ao recusar a foto.', 'erro'); }
+                });
+                corpo.appendChild(card);
+            }
+        };
+        document.getElementById('btnFotosPendentes').addEventListener('click', () => window.abrirFotosPendentes());
+        (function () { const m = document.getElementById('modalFotosPendentes'); const f = () => m.classList.add('hidden'); document.getElementById('fotosPendFechar').addEventListener('click', f); m.addEventListener('click', (e) => { if (e.target === m) f(); }); })();
         window.cliqueFotoPerfil = async function () {
             const nome = document.getElementById('perfilAvatar').dataset.nome; if (!nome) return;
-            if (isLogged) {
+            if (!isLogged) { window.enviarFotoParaAprovacao(nome); return; }
+            {
                 const rn = filtroRanking.options[filtroRanking.selectedIndex] && filtroRanking.options[filtroRanking.selectedIndex].text;
                 const pj = ((window.rankingDadosCache || {})[rn] || []).find(j => j.nome === nome);
                 if (!pj || !pj.id) { window.toast('Para trocar a foto, abra o jogador pela aba Ranking.', 'erro'); return; }
@@ -4443,10 +4530,6 @@ tipoFiltroRanking.addEventListener('change', () => {
                 window.abrirModalEditarJogador(pj.id, pj.nome, pj.pontos || 0, pj.pontosOuro || 0, pj.pontosPrata || 0, pj.torneios || 0, pj.titulos || 0, pj.vitorias || 0, pj.jogos || 0, pj.titulosOuro === undefined ? null : (pj.titulosOuro || 0), pj.titulosPrata === undefined ? null : (pj.titulosPrata || 0));
                 return;
             }
-            const texto = encodeURIComponent(`Oi! Quero colocar minha foto no ranking do Confra & Play. Meu nome: ${nome}`);
-            const r = await window.dialogo({ titulo: '📷 Quer sua foto aqui?', msg: 'Mande sua foto (de preferência do rosto) pelo WhatsApp para um dos organizadores que a gente coloca no ranking.',
-                botoes: window.CONTATOS_FOTO.map(c => ({ txt: '💬 Falar com ' + c.nome, val: c.tel })), cancelar: 'Fechar' });
-            if (r) window.open(`https://wa.me/${r}?text=${texto}`, '_blank', 'noopener');
         };
         document.getElementById('perfilAvatar').addEventListener('click', () => window.cliqueFotoPerfil());
         document.getElementById('perfilAvatar').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.cliqueFotoPerfil(); } });
