@@ -1167,7 +1167,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v77 🔄
+    v78 🔄
 </div>
     </footer>
 
@@ -1515,14 +1515,40 @@
         // 2) Ranking da categoria: uma leitura e reaproveita (em vez de ler de novo a cada tela)
         window.rankingDadosCache = window.rankingDadosCache || {};
         window.rankingTs = window.rankingTs || {};
+        // v78: cópia do ranking guardada no aparelho (IndexedDB) por 20 min — só para visitantes; organizador sempre lê dados frescos
+        const RANKING_PERSIST_MS = 20 * 60 * 1000;
+        const idbKV = {
+            _db: null,
+            abrir() { return this._db || (this._db = new Promise((ok, no) => { try { const r = indexedDB.open('liga-bt-cache', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } })); },
+            async ler(k) { const db = await this.abrir(); return new Promise((ok, no) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); },
+            async gravar(k, v) { const db = await this.abrir(); return new Promise((ok, no) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }); }
+        };
         async function obterRankingCompleto(nome, maxIdadeMs) {
             const idade = Date.now() - (window.rankingTs[nome] || 0);
             if (window.rankingDadosCache[nome] && idade <= maxIdadeMs) return window.rankingDadosCache[nome];
+            if (maxIdadeMs > 0 && !isLogged) {
+                try {
+                    const salvo = await idbKV.ler('ranking:' + nome);
+                    if (salvo && Array.isArray(salvo.lista) && Date.now() - salvo.ts <= RANKING_PERSIST_MS) { window.rankingDadosCache[nome] = salvo.lista; window.rankingTs[nome] = salvo.ts; return salvo.lista; }
+                } catch (e) {}
+            }
             const snap = await getDocs(collection(db, "rankings", nome, "jogadores"));
             const lista = []; snap.forEach(d => { const x = d.data(); x.id = d.id; lista.push(x); });
             window.rankingDadosCache[nome] = lista; window.rankingTs[nome] = Date.now();
+            if (!isLogged) idbKV.gravar('ranking:' + nome, { ts: window.rankingTs[nome], lista: lista }).catch(() => {});
             return lista;
         }
+        // v78: o ranking do torneio (pontos nas tabelas, perfis) só é lido quando alguém precisa dele
+        window.garantirRankingTorneio = function () {
+            const nome = window._rankingTorneioNome; if (!nome) return Promise.resolve();
+            if (window._rankingTorneioP && window._rankingTorneioPNome === nome) return window._rankingTorneioP;
+            window._rankingTorneioPNome = nome;
+            return window._rankingTorneioP = obterRankingCompleto(nome, 600000).then(listaRank => {
+                if (window._rankingTorneioNome !== nome) return;
+                listaRank.forEach(d => { window.pontosRankingCache[d.nome] = d.pontos || 0; window.rankingJogadoresCache[d.nome] = d; });
+                document.querySelectorAll('.grupo-container').forEach(container => { atualizarTabelaDoGrupo(container); });
+            }).catch(e => { window._rankingTorneioP = null; console.log("Erro ao buscar ranking:", e); });
+        };
 
         // ===== v49: identificação de jogador por nome normalizado + unificação de duplicados =====
         const chaveNomeJogador = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['´`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -1726,7 +1752,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v77";
+        const APP_VERSION = "v78";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -1843,12 +1869,13 @@
                 // Atualiza o botão de visualização dos inscritos (se ele existir na tela)
                 if (btnMostrar) { btnMostrar.textContent = "👥 Ver Lista de Inscritos"; }
             }
+            if (isLogged && window._sugPend) carregarSugestoesJogadores(window._sugPend);
             { const av = document.getElementById('avisoChaves'); if (av) { if (!isLogged) av.classList.add('hidden'); else if (!detailsSection.classList.contains('hidden') && torneioAbertoData && !(torneioAbertoData.sorteados || []).length) av.classList.remove('hidden'); } }
             { const mr = document.getElementById('menuAcoesRanking'); if (mr && window.fecharMenuAcoes) window.fecharMenuAcoes(); }
         }
 
         setTimeout(() => { if (/Carregando campeonatos/.test(tournamentsContainer.textContent || '') && window.__diagBanner) window.__diagBanner('⚠️ Os campeonatos não carregaram. Verifique a internet da TV. Se continuar, abra direto: ' + new URL('telao.html', location.href).href + '\nNavegador: ' + navigator.userAgent); }, 15000);
-        let limiteLista = 20, unsubLista = null;
+        let limiteLista = 10, unsubLista = null;
         // ===== v45: lista de campeonatos com filtros (status e mês) e cards compactos =====
         let campeonatosLista = [], temMaisCampeonatos = false, filtroHome = { mes: '', iniciado: false };
         function criarCardCampeonato(id, camp, compacto) {
@@ -1987,17 +2014,9 @@
             window.pontosRankingCache = {};
 window.rankingJogadoresCache = {}; // cache completo
 
-if (camp.ranking) {
-    obterRankingCompleto(camp.ranking, 600000).then(listaRank => {
-        listaRank.forEach(d => {
-            window.pontosRankingCache[d.nome] = d.pontos || 0;
-            window.rankingJogadoresCache[d.nome] = d;
-        });
-        document.querySelectorAll('.grupo-container').forEach(container => { 
-            atualizarTabelaDoGrupo(container); 
-        });
-    }).catch(e => console.log("Erro ao buscar ranking:", e));
-}
+window._rankingTorneioNome = camp.ranking || null; window._rankingTorneioP = null;
+// v78: visitante na aba Inscritos não precisa do ranking: só lê quando abrir Grupos/Mata-mata/Resultados ou um perfil
+if (camp.ranking && (isLogged || abaAtual !== 'inscritos')) window.garantirRankingTorneio();
             
             carregarInscritos(id);
             carregarSugestoesJogadores(camp.ranking);
@@ -2630,6 +2649,8 @@ window.jogosSalvos = novosJogosSalvos;
             const datalist = document.getElementById('sugestoesJogadores');
             datalist.innerHTML = '';
             if (!rankingNome) return;
+            if (!isLogged) { window._sugPend = rankingNome; return; } // v78: só o organizador usa as sugestões de nome; visitante não lê o ranking à toa
+            window._sugPend = null;
             try {
                 const listaSug = await obterRankingCompleto(rankingNome, 600000);
                 listaSug.forEach(d => { let option = document.createElement('option'); option.value = d.nome; datalist.appendChild(option); });
@@ -3329,6 +3350,7 @@ window.jogosSalvos = novosJogosSalvos;
         };
         window.definirAba = function (nome, semRolar) {
             abaAtual = nome; pintarAba();
+            if (nome !== 'inscritos' && window.garantirRankingTorneio) window.garantirRankingTorneio();
             const tg = torneioTemGrupos();
             if (nome === 'grupos') { faseAtualUI = 0; atualizarUIFases(); }
             else if (nome === 'mata') { if (tg && faseAtualUI < 1) faseAtualUI = Math.max(1, ultimaFaseMata); atualizarUIFases(); }
@@ -4646,7 +4668,6 @@ tipoFiltroRanking.addEventListener('change', () => {
                 li.innerHTML = `<span style="font-weight:500; color:var(--dark);">${cat}</span> <button class="btn btn-outline" style="padding:4px 8px; font-size:0.75rem; color:#ef4444; border:none;" onclick="deletarCategoria('${id}')">✕ Excluir</button>`;
                 listaCategoriasUI.appendChild(li);
             });
-            if (!document.getElementById('ranking-section').classList.contains('hidden')) { carregarRanking(); }
 
           // Restaura categoria e tipo salvos
          const ultimaCat = localStorage.getItem('ultimaCategoriaRanking');
@@ -4658,7 +4679,8 @@ tipoFiltroRanking.addEventListener('change', () => {
          if (tipoFiltroRanking.querySelector(`option[value="${ultimoTipo}"]`)) {
           tipoFiltroRanking.value = ultimoTipo;
          }
-         carregarRanking();
+         // v78: só lê o ranking se a aba Ranking está aberta (antes todo visitante lia o ranking inteiro ao abrir o app)
+         if (!document.getElementById('ranking-section').classList.contains('hidden')) carregarRanking();
          });
 
         document.getElementById('btnAdicionarCategoria').addEventListener('click', async () => {
@@ -4910,8 +4932,9 @@ if (window.rankingJogadoresCache) {
             modalPerfilJogador.classList.remove('hidden');
         };
 
-        window.abrirPerfilDoTorneio = function(nome) {
+        window.abrirPerfilDoTorneio = async function(nome) {
     window.perfilNav = null; // aberto fora do ranking: sem setas
+    if (!(window.rankingJogadoresCache || {})[nome] && window.garantirRankingTorneio) await window.garantirRankingTorneio();
     const jogador = (window.rankingJogadoresCache || {})[nome];
     if (!jogador) {
         alert(`Jogador "${nome}" ainda não tem estatísticas no ranking.`);
