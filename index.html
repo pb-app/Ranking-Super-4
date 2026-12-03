@@ -1033,6 +1033,11 @@
                 </div>
             </div>
             
+            <div id="buscaRankingBox" style="position: relative; margin-bottom: 12px;">
+                <span style="position:absolute; left:14px; top:23px; transform:translateY(-50%); font-size:1.05rem; pointer-events:none;">🔍</span>
+                <input type="search" id="buscaRanking" placeholder="Buscar jogador pelo nome..." autocomplete="off" aria-label="Buscar jogador no ranking" style="width:100%; box-sizing:border-box; height:46px; padding:0 14px 0 42px; border:1px solid var(--border); border-radius:12px; font:inherit; font-size:1rem; background: var(--white); color: var(--dark);">
+                <div id="buscaRankingInfo" style="display:none; font-size:.8rem; color: var(--gray); margin: 6px 4px 0;"></div>
+            </div>
             <div id="cartaoRanking" style="background: var(--white); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); border: 1px solid var(--border);">
                 <!-- Este cabeçalho só aparece na hora de gerar a imagem -->
                 <div id="cabecalhoExportacao" style="text-align: center; margin-bottom: 20px; display: none;">
@@ -1180,7 +1185,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v79 🔄
+    v80 🔄
 </div>
     </footer>
 
@@ -1750,7 +1755,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v79";
+        const APP_VERSION = "v80";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -4380,7 +4385,22 @@ let tB_display = tB_data.includes('&')
                 </tr>`;
             });
             tbodyRanking.innerHTML = html;
+            window.aplicarBuscaRanking();
         }
+        // v80: busca por nome (sem acento/maiúscula); as posições continuam as do ranking completo
+        window.aplicarBuscaRanking = function () {
+            const inp = document.getElementById('buscaRanking'), info = document.getElementById('buscaRankingInfo'); if (!inp) return;
+            const norm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+            const q = norm(inp.value);
+            const linhas = [...tbodyRanking.querySelectorAll('tr')].filter(tr => tr.querySelector('.rk-nome'));
+            const antiga = tbodyRanking.querySelector('tr.rk-sem-resultado'); if (antiga) antiga.remove();
+            let vis = 0;
+            linhas.forEach(tr => { const ok = !q || norm(tr.querySelector('.rk-nome > span:last-child').textContent).includes(q); tr.style.display = ok ? '' : 'none'; if (ok) vis++; });
+            if (!linhas.length) { info.style.display = 'none'; return; }
+            if (q && !vis) { const tr = document.createElement('tr'); tr.className = 'rk-sem-resultado'; tr.innerHTML = '<td colspan="5" style="padding:26px; color: var(--gray);">Nenhum jogador encontrado para "' + esc(inp.value.trim()) + '".</td>'; tbodyRanking.appendChild(tr); }
+            info.style.display = q ? 'block' : 'none'; info.textContent = q ? vis + ' de ' + linhas.length + ' jogadores' : '';
+        };
+        document.getElementById('buscaRanking').addEventListener('input', () => window.aplicarBuscaRanking());
 
         filtroRanking.addEventListener('change', () => {
     const valor = filtroRanking.value;
@@ -4395,6 +4415,7 @@ tipoFiltroRanking.addEventListener('change', () => {
 
         // --- FUNÇÃO PARA GERAR O PDF DO RANKING ---
         document.getElementById('btnBaixarRanking').addEventListener('click', () => {
+            { const bi = document.getElementById('buscaRanking'); if (bi && bi.value) { bi.value = ''; window.aplicarBuscaRanking(); } } // o PDF sai sempre com o ranking completo
             const btn = document.getElementById('btnBaixarRanking');
             const _btnPdfHtml = btn.innerHTML; btn.innerHTML = '<span class="ai">⏳</span><span>Gerando PDF...</span>';
             const cartao = document.getElementById('cartaoRanking');
