@@ -62,7 +62,7 @@ async function fsLista(caminho) {
 }
 async function iniciarFirebase() {
   if (!ID) return escolherCampeonato();
-  // Poucas leituras: consulta só o documento do campeonato (1 leitura) a cada 10 s e baixa
+  // Poucas leituras: consulta só o documento do campeonato (1 leitura) a cada 20 s e baixa
   // inscritos/jogos apenas quando o campeonato muda (o app do organizador carimba atualizadoEm a cada gravação).
   let ultCamp = null, ultInsc = null, antJogos = null, rankingCarregado = null, espera = 0, ultListas = 0, ultMarca = undefined;
   const erro = e => {
@@ -102,7 +102,7 @@ async function iniciarFirebase() {
       if (mudou || ultListas === 0 || Date.now() - ultListas > seguranca) { await baixarListas(c); ultListas = Date.now(); }
       espera = 0;
     } catch (e) { erro(e); }
-    setTimeout(ciclo, espera || 10000);
+    setTimeout(ciclo, espera || 20000);
   }
   ciclo();
 }
