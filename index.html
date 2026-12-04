@@ -1185,7 +1185,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v81 🔄
+    v82 🔄
 </div>
     </footer>
 
@@ -1755,7 +1755,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v81";
+        const APP_VERSION = "v82";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -3094,13 +3094,12 @@ window.jogosSalvos = novosJogosSalvos;
                 }
             }
 
-            // 1. Mapeia quem já jogou no mesmo grupo nos últimos 5 torneios encerrados
+            // 1. Mapeia quem já jogou no mesmo grupo nos últimos 8 torneios encerrados relevantes
             let historicoGrupos = new Set();
-            let ultimos5 = Object.keys(window.torneiosDataCache || {})
-                .filter(id => id !== torneioAbertoId && window.torneiosDataCache[id].status === 'encerrado')
-                .map(id => window.torneiosDataCache[id])
-                .sort((a, b) => ((b.dataCriacao && b.dataCriacao.seconds) || 0) - ((a.dataCriacao && a.dataCriacao.seconds) || 0))
-                .slice(0, 5);
+            let nomesInscritosHist = new Set();
+            inscritosAtuais.forEach(i => { if (i.jogador1) nomesInscritosHist.add(i.jogador1); if (i.jogador2) nomesInscritosHist.add(i.jogador2); });
+            let ultimos5 = []; try { ultimos5 = await obterTorneiosParaHistorico(nomesInscritosHist); } catch (e) { console.log("Sem histórico para o sorteio:", e); }
+            const histConfrontosElim = montarHistoricoConfrontos(ultimos5);
 
             ultimos5.forEach(t => {
                 if (t.sorteados && t.sorteados.length > 0 && t.formato && (t.formato.includes("Grupos") || t.formato.includes("Super 4"))) {
@@ -3125,11 +3124,11 @@ window.jogosSalvos = novosJogosSalvos;
                 }
             });
 
-            // 2. Simula até 50 sorteios diferentes para encontrar o que tem MENOS repetição de grupos
+            // 2. Simula até 150 sorteios diferentes para encontrar o que tem MENOS repetição de grupos
             let melhorSorteados = [];
             let menorPenalidadeGrupo = 9999;
 
-            for (let tentativa = 0; tentativa < 50; tentativa++) {
+            for (let tentativa = 0; tentativa < 150; tentativa++) {
                 let s1 = [...seeds1].sort(() => Math.random() - 0.5);
                 let s2 = [...seeds2].sort(() => Math.random() - 0.5);
                 let norm = [...restantes].sort(() => Math.random() - 0.5);
@@ -3156,8 +3155,19 @@ window.jogosSalvos = novosJogosSalvos;
                     let mSeeds = inscritosComPontos.filter(i => i.isSeed || i.nivelSeed === 1 || i.nivelSeed === 2).sort(() => Math.random() - 0.5);
                     let mNormais = inscritosComPontos.filter(i => !i.isSeed && i.nivelSeed !== 1 && i.nivelSeed !== 2).sort(() => Math.random() - 0.5);
                     tentativaSorteados = [...mSeeds, ...mNormais];
-                    melhorSorteados = tentativaSorteados;
-                    break;
+                    // Simula a 1ª rodada (mesma regra de montagem abaixo) e conta reencontros do histórico
+                    let nomesT = tentativaSorteados.map(insc => insc.jogador2 ? `${insc.jogador1} & ${insc.jogador2}` : insc.jogador1);
+                    let byesT = Math.pow(2, Math.ceil(Math.log2(nomesT.length))) - nomesT.length;
+                    let jogosT = Math.pow(2, Math.ceil(Math.log2(nomesT.length))) / 2;
+                    let penElim = 0; let filaT = [...nomesT];
+                    for (let k = 0; k < jogosT; k++) {
+                        let a = filaT.shift(); let b;
+                        if (byesT > 0) { b = "BYE (Avança)"; byesT--; } else { b = filaT.shift(); }
+                        penElim += penalidadeConfronto(a, b, histConfrontosElim);
+                    }
+                    if (penElim < menorPenalidadeGrupo) { menorPenalidadeGrupo = penElim; melhorSorteados = tentativaSorteados; }
+                    if (menorPenalidadeGrupo === 0) break;
+                    continue;
                 }
 
                 let penalidade = 0;
@@ -3233,6 +3243,84 @@ window.jogosSalvos = novosJogosSalvos;
             window.atualizarAbas();
             window.definirAba(torneioTemGrupos() && !temMataMata() ? 'grupos' : 'mata');
         });
+
+        // ===== HISTÓRICO DO SORTEIO (v82) =====
+        // Carrega direto do banco os últimos campeonatos encerrados (independe da lista da tela) e
+        // escolhe os 8 mais recentes em que jogaram os mesmos atletas do campeonato atual.
+        function nomesDoTorneioHist(t) {
+            const nomes = new Set();
+            const add = (n) => { if (n && typeof n === 'string') { const x = n.trim(); if (x && !x.includes('BYE') && !x.includes('Aguardando')) nomes.add(x); } };
+            (t.sorteados || []).forEach(i => { add(i.jogador1); add(i.jogador2); });
+            [t.fasesMataMata, t.fasesPrata].forEach(fases => {
+                (fases || []).forEach(f => {
+                    const jogos = f.jogos || f;
+                    if (!Array.isArray(jogos)) return;
+                    jogos.forEach(j => { [j.timeA, j.timeB].forEach(tm => { if (tm && typeof tm === 'string') tm.split('&').forEach(add); }); });
+                });
+            });
+            return nomes;
+        }
+        async function obterTorneiosParaHistorico(nomesAtuais) {
+            let todos = {};
+            try {
+                const c = window._histTorneiosCache;
+                if (c && (Date.now() - c.ts) < 3 * 60 * 1000) { todos = c.mapa; }
+                else {
+                    const snap = await getDocs(query(collection(db, "campeonatos"), orderBy("dataCriacao", "desc"), limit(30)));
+                    snap.forEach(d => { todos[d.id] = d.data(); });
+                    window._histTorneiosCache = { ts: Date.now(), mapa: todos };
+                }
+            } catch (e) { console.log("Histórico do sorteio: usando cache local.", e); }
+            // junta com o que já está na memória (garante funcionamento mesmo se a consulta falhar)
+            Object.keys(window.torneiosDataCache || {}).forEach(id => { if (!todos[id]) todos[id] = window.torneiosDataCache[id]; });
+
+            const atuais = new Set([...nomesAtuais].map(n => (n || '').trim()).filter(Boolean));
+            const minimo = Math.min(atuais.size, Math.max(4, Math.ceil(atuais.size * 0.2)));
+            const encerrados = Object.keys(todos)
+                .filter(id => id !== torneioAbertoId && todos[id] && todos[id].status === 'encerrado')
+                .map(id => todos[id])
+                .sort((a, b) => ((b.dataCriacao && b.dataCriacao.seconds) || 0) - ((a.dataCriacao && a.dataCriacao.seconds) || 0));
+            const relevantes = encerrados.filter(t => {
+                let comuns = 0; nomesDoTorneioHist(t).forEach(n => { if (atuais.has(n)) comuns++; });
+                return comuns >= minimo;
+            });
+            return relevantes.slice(0, 8);
+        }
+        // Monta os conjuntos de confrontos já ocorridos (dupla x dupla e jogador x jogador)
+        function montarHistoricoConfrontos(torneios) {
+            const duplas = new Set(); const jogadores = new Set();
+            const valido = (n) => n && typeof n === 'string' && !n.includes('BYE') && !n.includes('Aguardando');
+            const add = (fases) => {
+                (fases || []).forEach(fase => {
+                    const jogos = fase.jogos || fase;
+                    if (!Array.isArray(jogos)) return;
+                    jogos.forEach(j => {
+                        if (!valido(j.timeA) || !valido(j.timeB)) return;
+                        duplas.add(j.timeA.trim() + "_vs_" + j.timeB.trim());
+                        duplas.add(j.timeB.trim() + "_vs_" + j.timeA.trim());
+                        j.timeA.split('&').forEach(a => j.timeB.split('&').forEach(b => {
+                            const x = a.trim(), y = b.trim();
+                            if (x && y) { jogadores.add(x + "_vs_" + y); jogadores.add(y + "_vs_" + x); }
+                        }));
+                    });
+                });
+            };
+            (torneios || []).forEach(t => { add(t.fasesMataMata); add(t.fasesPrata); });
+            return { duplas, jogadores };
+        }
+        // Penalidade de um confronto: dupla repetida pesa mais; cada jogador que reencontra o mesmo adversário soma 1.
+        // Nunca bloqueia nada: só serve para escolher a melhor entre as tentativas.
+        function penalidadeConfronto(timeA, timeB, hist) {
+            if (!hist || !timeA || !timeB) return 0;
+            const inv = (n) => n.includes('BYE') || n.includes('Aguardando');
+            if (inv(timeA) || inv(timeB)) return 0;
+            let pen = 0;
+            if (hist.duplas.has(timeA.trim() + "_vs_" + timeB.trim())) pen += 3;
+            timeA.split('&').forEach(a => timeB.split('&').forEach(b => {
+                if (hist.jogadores.has(a.trim() + "_vs_" + b.trim())) pen += 1;
+            }));
+            return pen;
+        }
 
         let faseAtualUI = 0; let nomesFases = []; 
 
@@ -3824,30 +3912,11 @@ let tB_display = tB_data.includes('&')
 
             // --- INÍCIO DA MELHORIA: ANTI-REPETIÇÃO DE CONFRONTOS ---
             
-            // 1. Busca os últimos 5 torneios finalizados no cache para aprender quem já jogou contra quem
-            window.historicoConfrontos = new Set();
-            let listaTorneios = Object.keys(window.torneiosDataCache)
-                .filter(id => id !== torneioAbertoId && window.torneiosDataCache[id].status === 'encerrado')
-                .map(id => window.torneiosDataCache[id])
-                .sort((a, b) => ((b.dataCriacao && b.dataCriacao.seconds) || 0) - ((a.dataCriacao && a.dataCriacao.seconds) || 0))
-                .slice(0, 5); 
-                
-            listaTorneios.forEach(t => {
-                const addConfrontos = (fases) => {
-                    if(!fases) return;
-                    fases.forEach(fase => {
-                        let jogos = fase.jogos || fase;
-                        jogos.forEach(j => {
-                            if(j.timeA && j.timeB && !j.timeA.includes("BYE") && !j.timeB.includes("BYE") && !j.timeA.includes("Aguardando") && !j.timeB.includes("Aguardando")) {
-                                window.historicoConfrontos.add(j.timeA.trim() + "_vs_" + j.timeB.trim());
-                                window.historicoConfrontos.add(j.timeB.trim() + "_vs_" + j.timeA.trim());
-                            }
-                        });
-                    });
-                };
-                addConfrontos(t.fasesMataMata);
-                addConfrontos(t.fasesPrata);
-            });
+            // 1. Busca (direto do banco) os últimos 8 torneios encerrados relevantes para aprender quem já jogou contra quem
+            let nomesMM = new Set();
+            [...timesOuro, ...timesPrata].forEach(t => (t.nome || '').split('&').forEach(n => { if (n.trim()) nomesMM.add(n.trim()); }));
+            let listaTorneios = []; try { listaTorneios = await obterTorneiosParaHistorico(nomesMM); } catch (e) { console.log("Sem histórico para o mata-mata:", e); }
+            window.historicoConfrontos = montarHistoricoConfrontos(listaTorneios);
 
             function gerarChaveMatematica(times) {
                 if (times.length < 2) return [];
@@ -3931,14 +4000,9 @@ let tB_display = tB_data.includes('&')
                         }
                     }
 
-                    // Avalia se gerou jogos repetidos com o histórico dos últimos 3 torneios
+                    // Avalia reencontros (dupla x dupla e jogador x jogador) com o histórico dos últimos torneios
                     let penalidade = 0;
-                    rodada.forEach(j => {
-                        if (j.timeA && j.timeB && !j.timeB.includes("BYE") && !j.timeA.includes("BYE")) {
-                            let chaveA = j.timeA.trim() + "_vs_" + j.timeB.trim();
-                            if (window.historicoConfrontos && window.historicoConfrontos.has(chaveA)) penalidade++;
-                        }
-                    });
+                    rodada.forEach(j => { penalidade += penalidadeConfronto(j.timeA, j.timeB, window.historicoConfrontos); });
                     return { rodada, penalidade };
                 }
 
@@ -3949,7 +4013,7 @@ let tB_display = tB_data.includes('&')
                 let seedsFixosCount = Math.min(times.length, ordemJogos.length);
                 let restoShuffledBase = times.slice(seedsFixosCount).map(t => t.nome);
 
-                for (let tentativa = 0; tentativa < 50; tentativa++) {
+                for (let tentativa = 0; tentativa < 150; tentativa++) {
                     let restoShuffled = [...restoShuffledBase].sort(() => Math.random() - 0.5);
                     let res = avaliarChaveamento(restoShuffled);
 
