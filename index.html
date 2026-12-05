@@ -1188,7 +1188,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v84 🔄
+    v85 🔄
 </div>
     </footer>
 
@@ -1774,7 +1774,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v84";
+        const APP_VERSION = "v85";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -3306,7 +3306,7 @@ window.jogosSalvos = novosJogosSalvos;
             });
             return nomes;
         }
-        async function obterTorneiosParaHistorico(nomesAtuais) {
+        async function carregarMapaTorneiosRecentes() {
             let todos = {};
             try {
                 const c = window._histTorneiosCache;
@@ -3316,9 +3316,34 @@ window.jogosSalvos = novosJogosSalvos;
                     snap.forEach(d => { todos[d.id] = d.data(); });
                     window._histTorneiosCache = { ts: Date.now(), mapa: todos };
                 }
-            } catch (e) { console.log("Histórico do sorteio: usando cache local.", e); }
+            } catch (e) { console.log("Histórico: usando cache local.", e); }
             // junta com o que já está na memória (garante funcionamento mesmo se a consulta falhar)
             Object.keys(window.torneiosDataCache || {}).forEach(id => { if (!todos[id]) todos[id] = window.torneiosDataCache[id]; });
+            return todos;
+        }
+        // v85: se o registro guardado do jogador não tem o nome dos últimos torneios, recupera pelos campeonatos encerrados em que ele jogou
+        async function completarNomesFormaRecente(nome, historico, det) {
+            const n = historico.length; if (!n) return det;
+            const pts = historico.map(Number), guardado = Array.isArray(det) ? det : [];
+            let falta = false;
+            for (let j = 0; j < Math.min(n, 3); j++) { const d = guardado[guardado.length - 1 - j]; if (!(d && Number(d.p) === pts[n - 1 - j])) { falta = true; break; } }
+            if (!falta) return det;
+            const todos = await carregarMapaTorneiosRecentes();
+            const part = Object.keys(todos).map(id => todos[id]).filter(t => t && t.status === 'encerrado' && nomesDoTorneioHist(t).has(nome))
+                .sort((a, b) => ((b.dataCriacao && b.dataCriacao.seconds) || 0) - ((a.dataCriacao && a.dataCriacao.seconds) || 0));
+            const res = new Array(n).fill(null); let usarGuardado = true;
+            const ehCampeao = (v) => String(v || '').split('&').map(x => x.trim()).includes(nome);
+            for (let j = 0; j < n; j++) {
+                const d = guardado[guardado.length - 1 - j];
+                if (usarGuardado && d && Number(d.p) === pts[n - 1 - j]) { res[n - 1 - j] = d; continue; }
+                usarGuardado = false;
+                const t = part[j]; if (!t) continue;
+                res[n - 1 - j] = { n: String(t.nome || 'Torneio'), d: (t.dataCriacao && t.dataCriacao.seconds) ? t.dataCriacao.seconds * 1000 : 0, p: pts[n - 1 - j], c: ehCampeao(t.campeaoOuro) ? 'ouro' : (ehCampeao(t.campeaoPrata) ? 'prata' : '') };
+            }
+            return res;
+        }
+        async function obterTorneiosParaHistorico(nomesAtuais) {
+            const todos = await carregarMapaTorneiosRecentes();
 
             const atuais = new Set([...nomesAtuais].map(n => (n || '').trim()).filter(Boolean));
             const minimo = Math.min(atuais.size, Math.max(4, Math.ceil(atuais.size * 0.2)));
@@ -5134,6 +5159,11 @@ tipoFiltroRanking.addEventListener('change', () => {
             const detHist = historicoTorneiosExterno || (playerDados ? playerDados.historicoTorneios : null);
             renderizarFormaRecente(containerHist, historico.slice(-3), Array.isArray(detHist) ? detHist.slice(-3) : detHist);
             try { renderizarEvolucao(document.getElementById('perfilEvolucao'), historico, detHist); } catch (err) { console.log('Gráfico de evolução indisponível:', err); }
+            completarNomesFormaRecente(nome, historico, detHist).then(det2 => {
+                if (det2 === detHist || tokPerfil !== window._perfilTok) return;
+                renderizarFormaRecente(containerHist, historico.slice(-3), Array.isArray(det2) ? det2.slice(-3) : det2);
+                renderizarEvolucao(document.getElementById('perfilEvolucao'), historico, det2);
+            }).catch(e => console.log('Nomes dos torneios indisponíveis:', e));
 
         // Limpa a busca anterior do H2H
             document.getElementById('inputH2H').value = '';
