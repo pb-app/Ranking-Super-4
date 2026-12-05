@@ -669,8 +669,9 @@
         <div style="background: var(--white); padding: 2rem; border-radius: 16px; width: 90%; max-width: 420px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.15); position: relative;">
             <button type="button" onclick="document.getElementById('modalHistorico').classList.add('hidden')" style="position: absolute; top: 15px; right: 20px; background: transparent; border: none; font-size: 1.8rem; cursor: pointer; color: var(--gray);">&times;</button>
             <h3 style="margin-bottom: 5px; color: var(--dark); font-size: 1.3rem;">📊 Forma Recente</h3>
-            <p style="color: var(--gray); font-size: 0.85rem; margin-bottom: 16px;">Pontos ganhos nos últimos torneios, do mais recente para o mais antigo</p>
+            <p style="color: var(--gray); font-size: 0.85rem; margin-bottom: 16px;">Evolução e pontos ganhos nos últimos torneios</p>
             
+            <div id="perfilEvolucao" class="hidden" style="margin-bottom: 16px;"></div>
             <div id="perfilUltimosTorneios" class="forma-lista"></div>
             
             <button onclick="document.getElementById('modalHistorico').classList.add('hidden')" class="btn btn-outline" style="width: 100%;">Voltar</button>
@@ -1096,6 +1097,8 @@
                     <h3 style="margin-bottom: 1.2rem; font-size: 1.2rem; color: var(--dark); display: flex; align-items: center;">
                         👥 Inscritos 
                         <span id="contadorInscritos" style="background: var(--primary-glow); color: var(--primary); font-size: 0.9rem; padding: 2px 10px; border-radius: 12px; margin-left: 10px; font-weight: 700;">0</span>
+                        <span id="contadorPresentes" class="hidden" title="Check-in: jogadores marcados como presentes (só o organizador vê)"></span>
+                        <button id="btnSoAusentes" type="button" class="hidden" onclick="alternarSoAusentes()" title="Mostrar só quem ainda não fez check-in">👀 Só ausentes</button>
                     </h3>
 
                     <button id="btnVoltarChaves" class="btn btn-outline hidden" style="margin-bottom: 20px; width: 100%; border-color: var(--primary); color: var(--primary) !important;">🎾 Voltar para as Chaves</button>
@@ -1185,7 +1188,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v83 🔄
+    v85 🔄
 </div>
     </footer>
 
@@ -1375,6 +1378,11 @@
 
         /* ===== v48: Forma Recente identificada ===== */
         .forma-lista { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; text-align: left; }
+        .chk-pres { flex: none; width: 26px; height: 26px; padding: 0; margin-right: 6px; border-radius: 50%; border: 2px solid var(--border); background: #fff; color: transparent; font-size: .8rem; font-weight: 900; line-height: 1; cursor: pointer; vertical-align: middle; }
+        .chk-pres.on { background: #10b981; border-color: #10b981; color: #fff; }
+        #contadorPresentes { background: #ecfdf5; color: #047857; font-size: .85rem; padding: 2px 10px; border-radius: 12px; margin-left: 8px; font-weight: 700; }
+        #btnSoAusentes { margin-left: 8px; background: none; border: 1px solid var(--border); border-radius: 12px; font-size: .75rem; padding: 3px 10px; cursor: pointer; color: var(--gray); font-weight: 600; }
+        #btnSoAusentes.on { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
         .forma-linha { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--light); }
         .forma-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
         .forma-nome { font-weight: 700; font-size: .92rem; color: var(--dark); line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
@@ -1653,8 +1661,8 @@
                     g.sort((a, b) => (num(b.torneios) - num(a.torneios)) || (num(b.pontos) - num(a.pontos)));
                     const [prim, ...resto] = g;
                     const upd = {}; campos.forEach(c => { upd[c] = soma(g, c); });
-                    const hp = [].concat(...g.map(x => x.historicoPontos || [])).slice(-3); if (hp.length) upd.historicoPontos = hp;
-                    const ht = [].concat(...g.map(x => x.historicoTorneios || [])).slice(-3); if (ht.length) upd.historicoTorneios = ht;
+                    const hp = [].concat(...g.map(x => x.historicoPontos || [])).slice(-10); if (hp.length) upd.historicoPontos = hp;
+                    const ht = [].concat(...g.map(x => x.historicoTorneios || [])).slice(-10); if (ht.length) upd.historicoTorneios = ht;
                     if (!prim.foto) { const cf = g.find(x => x.foto); if (cf) upd.foto = cf.foto; }
                     await updateDoc(doc(db, "rankings", rankingNome, "jogadores", prim.id), upd);
                     for (const r of resto) await deleteDoc(doc(db, "rankings", rankingNome, "jogadores", r.id));
@@ -1725,6 +1733,17 @@
             for (let i = lotes - 1; i >= 0; i--) await _setDoc(histDoc(i), { lotes: lotes, jogos: lista.slice(i * HIST_LOTE, (i + 1) * HIST_LOTE), atualizadoEm: Date.now() });
         }
         let _avisouHistFalha = false;
+        // v84: posição de cada jogador no ranking DEPOIS do torneio (empate = mesma posição). Nunca lança erro: em caso de falha devolve {}.
+        function calcularPosicoesAposTorneio(porChave, stats, chave) {
+            try {
+                const tot = new Map();
+                porChave.forEach((v, k) => { tot.set(k, Number(v && v.dados && v.dados.pontos) || 0); });
+                Object.keys(stats).forEach(n => { const k = chave(n); tot.set(k, (tot.get(k) || 0) + (Number(stats[n].pontos) || 0)); });
+                const valores = Array.from(tot.values()); const out = {};
+                Object.keys(stats).forEach(n => { const v = tot.get(chave(n)); out[n] = 1 + valores.filter(x => x > v).length; });
+                return out;
+            } catch (e) { return {}; }
+        }
         window.carregarHistoricoJogos = async function () {
             if (window.h2hJogosCache) return window.h2hJogosCache;
             if (window._histPromise) return window._histPromise;
@@ -1755,7 +1774,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v83";
+        const APP_VERSION = "v85";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -1840,6 +1859,7 @@
         const detailsSection = document.getElementById('details-section');
 
         function updateAuthUI() {
+            try { if (window._docsInscritos && window._docsInscritos.length) desenharInscritos(); } catch (e) {}
             const colsAcao = document.querySelectorAll('.col-acao-admin');
             const btnsZerar = document.getElementById('btnZerarRanking');
             const btnGerenciar = document.getElementById('btnGerenciarRankings');
@@ -2092,43 +2112,69 @@ if (camp.ranking && (isLogged || abaAtual !== 'inscritos')) window.garantirRanki
             if (inscritosUnsubscribe) { inscritosUnsubscribe(); inscritosUnsubscribe = null; }
             const listaUI = document.getElementById('listaInscritosUI');
             const contadorUI = document.getElementById('contadorInscritos');
+            window._docsInscritos = [];
             listaUI.innerHTML = '<li style="border:none; box-shadow:none; background:transparent;">Carregando...</li>';
             
             const qInscritos = query(collection(db, "campeonatos", torneioId, "inscritos"), orderBy("dataCriacao", "asc"));
             inscritosUnsubscribe = onSnapshot(qInscritos, (snapshot) => {
-                listaUI.innerHTML = ''; inscritosAtuais = []; 
-                
-                contadorUI.textContent = snapshot.size; 
-                
-                if(snapshot.empty) { listaUI.innerHTML = '<li style="border:none; box-shadow:none; background:transparent; color: var(--gray);">Nenhum inscrito.</li>'; return; }
-                
-                snapshot.forEach((docSnap) => {
-                    const dados = docSnap.data(); 
-                    const idInscrito = docSnap.id;
-                    inscritosAtuais.push(dados); 
-                    
-                    const li = document.createElement('li');
-                    
-                    let star = '';
-                    if (dados.nivelSeed === 1) star = ' <span style="background: #fef3c7; color:#d97706; font-size:0.7rem; font-weight:800; padding: 2px 5px; border-radius: 4px; margin-left: 4px;">C1</span>';
-                    else if (dados.nivelSeed === 2) star = ' <span style="background: #f1f5f9; color:#475569; font-size:0.7rem; font-weight:800; padding: 2px 5px; border-radius: 4px; margin-left: 4px;">C2</span>';
-                    else if (dados.isSeed) star = ' ⭐'; 
-                    
-                    let btnSub1 = isLogged ? `<button onclick="abrirModalSubstituicao('${idInscrito}', '${dados.jogador1}', 1)" style="background:none; border:none; cursor:pointer; font-size:1rem;" title="Substituir ${dados.jogador1}">🔄</button>` : '';
-let btnSub2 = (isLogged && dados.jogador2) ? `<button onclick="abrirModalSubstituicao('${idInscrito}', '${dados.jogador2}', 2)" style="background:none; border:none; cursor:pointer; font-size:1rem;" title="Substituir ${dados.jogador2}">🔄</button>` : '';
-
-let nome1Final = `<span>${dados.jogador1} ${btnSub1}</span>`;
-let nome2Final = dados.jogador2 ? `<br><span style="color:var(--gray); font-size:0.85rem; font-weight:400;">${dados.jogador2} ${btnSub2}</span>` : '';
-
-let nomes = `<span style="line-height:1.4;">${nome1Final}${nome2Final}</span>${star}`;
-                    
-                    let torneioSorteado = torneioAbertoData && torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0;
-                    let btnExcluir = (isLogged && !torneioSorteado) ? `<button onclick="deletarInscrito('${idInscrito}')" class="btn btn-outline" style="padding: 4px 8px; font-size: 0.75rem; border-color: #ef4444; color: #ef4444 !important;">✕</button>` : '';
-
-                    li.innerHTML = `<div style="display:flex; align-items:center; gap:10px;">${nomes}</div> ${btnExcluir}`;
-                    listaUI.appendChild(li);
-                });
+                window._docsInscritos = snapshot.docs;
+                desenharInscritos();
             });
+        }
+
+        // v84: check-in (só marcação visível ao organizador; não remove ninguém da lista nem influencia o sorteio)
+        window._soAusentes = false;
+        window.alternarSoAusentes = function() { window._soAusentes = !window._soAusentes; desenharInscritos(); };
+        window.marcarPresenca = async function(idInscrito, pos, valor) {
+            if (!isLogged || !torneioAbertoId) return;
+            try { await _updateDoc(doc(db, "campeonatos", torneioAbertoId, "inscritos", idInscrito), pos === 2 ? { presente2: !!valor } : { presente1: !!valor }); }
+            catch (e) { console.log(e); toast('Não consegui marcar a presença: ' + (e.code || e.message), 'aviso'); }
+        };
+        function desenharInscritos() {
+            const listaUI = document.getElementById('listaInscritosUI');
+            const contadorUI = document.getElementById('contadorInscritos');
+            const docs = window._docsInscritos || [];
+            listaUI.innerHTML = ''; inscritosAtuais = [];
+            contadorUI.textContent = docs.length;
+            const cPres = document.getElementById('contadorPresentes'), bAus = document.getElementById('btnSoAusentes');
+            if (docs.length === 0) { cPres.classList.add('hidden'); bAus.classList.add('hidden'); listaUI.innerHTML = '<li style="border:none; box-shadow:none; background:transparent; color: var(--gray);">Nenhum inscrito.</li>'; return; }
+            let totJog = 0, totPres = 0, mostrados = 0;
+            docs.forEach((docSnap) => {
+                const dados = docSnap.data();
+                const idInscrito = docSnap.id;
+                inscritosAtuais.push(dados);
+                totJog += dados.jogador2 ? 2 : 1; totPres += (dados.presente1 ? 1 : 0) + (dados.jogador2 && dados.presente2 ? 1 : 0);
+                const faltaAlguem = !dados.presente1 || (dados.jogador2 && !dados.presente2);
+                if (isLogged && window._soAusentes && !faltaAlguem) return;
+                mostrados++;
+
+                const li = document.createElement('li');
+
+                let star = '';
+                if (dados.nivelSeed === 1) star = ' <span style="background: #fef3c7; color:#d97706; font-size:0.7rem; font-weight:800; padding: 2px 5px; border-radius: 4px; margin-left: 4px;">C1</span>';
+                else if (dados.nivelSeed === 2) star = ' <span style="background: #f1f5f9; color:#475569; font-size:0.7rem; font-weight:800; padding: 2px 5px; border-radius: 4px; margin-left: 4px;">C2</span>';
+                else if (dados.isSeed) star = ' ⭐';
+
+                let btnSub1 = isLogged ? `<button onclick="abrirModalSubstituicao('${idInscrito}', '${dados.jogador1}', 1)" style="background:none; border:none; cursor:pointer; font-size:1rem;" title="Substituir ${dados.jogador1}">🔄</button>` : '';
+                let btnSub2 = (isLogged && dados.jogador2) ? `<button onclick="abrirModalSubstituicao('${idInscrito}', '${dados.jogador2}', 2)" style="background:none; border:none; cursor:pointer; font-size:1rem;" title="Substituir ${dados.jogador2}">🔄</button>` : '';
+                const chk = (pos, on) => isLogged ? `<button type="button" class="chk-pres${on ? ' on' : ''}" onclick="marcarPresenca('${idInscrito}', ${pos}, ${!on})" title="${on ? 'Presente (toque para desmarcar)' : 'Marcar presença'}">✓</button>` : '';
+
+                let nome1Final = `<span>${chk(1, !!dados.presente1)}${dados.jogador1} ${btnSub1}</span>`;
+                let nome2Final = dados.jogador2 ? `<br><span style="color:var(--gray); font-size:0.85rem; font-weight:400;">${chk(2, !!dados.presente2)}${dados.jogador2} ${btnSub2}</span>` : '';
+
+                let nomes = `<span style="line-height:1.6;">${nome1Final}${nome2Final}</span>${star}`;
+
+                let torneioSorteado = torneioAbertoData && torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0;
+                let btnExcluir = (isLogged && !torneioSorteado) ? `<button onclick="deletarInscrito('${idInscrito}')" class="btn btn-outline" style="padding: 4px 8px; font-size: 0.75rem; border-color: #ef4444; color: #ef4444 !important;">✕</button>` : '';
+
+                li.innerHTML = `<div style="display:flex; align-items:center; gap:10px;">${nomes}</div> ${btnExcluir}`;
+                listaUI.appendChild(li);
+            });
+            if (isLogged) {
+                cPres.textContent = '✅ ' + totPres + '/' + totJog; cPres.classList.remove('hidden');
+                bAus.classList.remove('hidden'); bAus.classList.toggle('on', window._soAusentes);
+                if (window._soAusentes && mostrados === 0) listaUI.innerHTML = '<li style="border:none; box-shadow:none; background:transparent; color:#047857; font-weight:700;">🎉 Todos os jogadores já fizeram check-in.</li>';
+            } else { cPres.classList.add('hidden'); bAus.classList.add('hidden'); }
         }
 
         window.abrirModalSubstituicao = function(idInscrito, nomeAtual, posicao) {
@@ -2155,7 +2201,7 @@ let nomes = `<span style="line-height:1.4;">${nome1Final}${nome2Final}</span>${s
 
             try {
                 // 1. Atualiza a inscrição original
-                let updateField = posicao === "1" ? { jogador1: newName } : { jogador2: newName };
+                let updateField = posicao === "1" ? { jogador1: newName, presente1: false } : { jogador2: newName, presente2: false };
                 await updateDoc(doc(db, "campeonatos", torneioAbertoId, "inscritos", idInscrito), updateField);
 
                 // Se o torneio já tiver começado, faz a varredura global
@@ -3260,7 +3306,7 @@ window.jogosSalvos = novosJogosSalvos;
             });
             return nomes;
         }
-        async function obterTorneiosParaHistorico(nomesAtuais) {
+        async function carregarMapaTorneiosRecentes() {
             let todos = {};
             try {
                 const c = window._histTorneiosCache;
@@ -3270,9 +3316,34 @@ window.jogosSalvos = novosJogosSalvos;
                     snap.forEach(d => { todos[d.id] = d.data(); });
                     window._histTorneiosCache = { ts: Date.now(), mapa: todos };
                 }
-            } catch (e) { console.log("Histórico do sorteio: usando cache local.", e); }
+            } catch (e) { console.log("Histórico: usando cache local.", e); }
             // junta com o que já está na memória (garante funcionamento mesmo se a consulta falhar)
             Object.keys(window.torneiosDataCache || {}).forEach(id => { if (!todos[id]) todos[id] = window.torneiosDataCache[id]; });
+            return todos;
+        }
+        // v85: se o registro guardado do jogador não tem o nome dos últimos torneios, recupera pelos campeonatos encerrados em que ele jogou
+        async function completarNomesFormaRecente(nome, historico, det) {
+            const n = historico.length; if (!n) return det;
+            const pts = historico.map(Number), guardado = Array.isArray(det) ? det : [];
+            let falta = false;
+            for (let j = 0; j < Math.min(n, 3); j++) { const d = guardado[guardado.length - 1 - j]; if (!(d && Number(d.p) === pts[n - 1 - j])) { falta = true; break; } }
+            if (!falta) return det;
+            const todos = await carregarMapaTorneiosRecentes();
+            const part = Object.keys(todos).map(id => todos[id]).filter(t => t && t.status === 'encerrado' && nomesDoTorneioHist(t).has(nome))
+                .sort((a, b) => ((b.dataCriacao && b.dataCriacao.seconds) || 0) - ((a.dataCriacao && a.dataCriacao.seconds) || 0));
+            const res = new Array(n).fill(null); let usarGuardado = true;
+            const ehCampeao = (v) => String(v || '').split('&').map(x => x.trim()).includes(nome);
+            for (let j = 0; j < n; j++) {
+                const d = guardado[guardado.length - 1 - j];
+                if (usarGuardado && d && Number(d.p) === pts[n - 1 - j]) { res[n - 1 - j] = d; continue; }
+                usarGuardado = false;
+                const t = part[j]; if (!t) continue;
+                res[n - 1 - j] = { n: String(t.nome || 'Torneio'), d: (t.dataCriacao && t.dataCriacao.seconds) ? t.dataCriacao.seconds * 1000 : 0, p: pts[n - 1 - j], c: ehCampeao(t.campeaoOuro) ? 'ouro' : (ehCampeao(t.campeaoPrata) ? 'prata' : '') };
+            }
+            return res;
+        }
+        async function obterTorneiosParaHistorico(nomesAtuais) {
+            const todos = await carregarMapaTorneiosRecentes();
 
             const atuais = new Set([...nomesAtuais].map(n => (n || '').trim()).filter(Boolean));
             const minimo = Math.min(atuais.size, Math.max(4, Math.ceil(atuais.size * 0.2)));
@@ -4299,11 +4370,12 @@ let tB_display = tB_data.includes('&')
 
             try {
                 const _dtTorneio = (torneioAbertoData.dataCriacao && torneioAbertoData.dataCriacao.seconds) ? torneioAbertoData.dataCriacao.seconds * 1000 : Date.now();
-                const entradaHistoricoTorneio = (st) => ({ n: String(torneioAbertoData.nome || 'Torneio'), d: _dtTorneio, p: st.pontos, c: st.titulosOuro ? 'ouro' : (st.titulosPrata ? 'prata' : (st.vices ? 'vice' : '')) });
+                const entradaHistoricoTorneio = (st, nomeJog) => { const e = { n: String(torneioAbertoData.nome || 'Torneio'), d: _dtTorneio, p: st.pontos, c: st.titulosOuro ? 'ouro' : (st.titulosPrata ? 'prata' : (st.vices ? 'vice' : ''))}; try { const pp = _posTorneio && _posTorneio[nomeJog]; if (Number.isFinite(pp) && pp > 0) e.pos = pp; } catch (err) {} return e; };
                 // v49: encontra o jogador pelo nome (sem acento/maiúscula/espaço extra), para não criar um cadastro duplicado quando o id antigo é diferente
                 const _snapRank = await getDocs(collection(db, "rankings", rankingNome, "jogadores"));
                 const _porChave = new Map();
                 _snapRank.forEach(d => { const x = d.data(); const k = chaveNomeJogador(x.nome || d.id); const at = _porChave.get(k); if (!at || (Number(x.torneios) || 0) > (Number(at.dados.torneios) || 0)) _porChave.set(k, { id: d.id, dados: x }); });
+                let _posTorneio = {}; try { _posTorneio = calcularPosicoesAposTorneio(_porChave, statsIndividuais, chaveNomeJogador); } catch (e) { console.log('Posição pós-torneio não calculada:', e); }
                 for (let jogador in statsIndividuais) {
                     let stats = statsIndividuais[jogador];
                     const _ex = _porChave.get(chaveNomeJogador(jogador));
@@ -4312,13 +4384,13 @@ let tB_display = tB_data.includes('&')
                     if (snap.exists()) {
                         let dados = snap.data();
                         
-                        // Histórico de pontos (Mantém apenas os últimos 3 torneios)
+                        // Histórico de pontos (mantém os últimos 10 torneios; a "Forma recente" mostra 3 e o gráfico de evolução mostra todos)
                         let hist = dados.historicoPontos || [];
                         hist.push(stats.pontos);
-                        if (hist.length > 3) hist = hist.slice(hist.length - 3);
+                        if (hist.length > 10) hist = hist.slice(hist.length - 10);
                         let histT = Array.isArray(dados.historicoTorneios) ? dados.historicoTorneios.slice() : [];
-                        histT.push(entradaHistoricoTorneio(stats));
-                        if (histT.length > 3) histT = histT.slice(histT.length - 3);
+                        histT.push(entradaHistoricoTorneio(stats, jogador));
+                        if (histT.length > 10) histT = histT.slice(histT.length - 10);
 
                         await setDoc(ref, { 
                             nome: jogador, pontos: (dados.pontos || 0) + stats.pontos, pontosOuro: (dados.pontosOuro || 0) + stats.pontosOuro, pontosPrata: (dados.pontosPrata || 0) + stats.pontosPrata, 
@@ -4329,7 +4401,7 @@ let tB_display = tB_data.includes('&')
                         await setDoc(ref, { 
                             nome: jogador, pontos: stats.pontos, pontosOuro: stats.pontosOuro, pontosPrata: stats.pontosPrata, 
                             torneios: 1, titulos: stats.titulos, titulosOuro: stats.titulosOuro, titulosPrata: stats.titulosPrata, vices: stats.vices, vitorias: stats.vitorias, jogos: stats.jogos,
-                            historicoPontos: [stats.pontos], historicoTorneios: [entradaHistoricoTorneio(stats)]
+                            historicoPontos: [stats.pontos], historicoTorneios: [entradaHistoricoTorneio(stats, jogador)]
                         }); 
                     }
                 }
@@ -4985,6 +5057,38 @@ tipoFiltroRanking.addEventListener('change', () => {
         window.abrirModalH2H = function() { document.getElementById('inputH2H').value = ''; document.getElementById('resultadoH2H').classList.add('hidden'); document.getElementById('modalH2H').classList.remove('hidden'); };
         // ✅ Adicionado "async" antes de function
         // v48: "Forma Recente" com identificação de cada torneio (nome/data quando gravados; senão "Último", "Penúltimo"...)
+        // v84: gráfico de evolução (barras = pontos ganhos em cada torneio; linha = posição no ranking depois do torneio, quando registrada)
+        function renderizarEvolucao(box, historico, detalhes) {
+            const e = window.esc;
+            if (!box) return;
+            if (!Array.isArray(historico) || historico.length < 2) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+            const det = Array.isArray(detalhes) ? detalhes : [];
+            const n = historico.length, off = det.length - n; // alinha os detalhes pelo fim
+            const pts = historico.map(Number), max = Math.max.apply(null, pts.concat([1]));
+            const W = 320, H = 160, pl = 8, pr = 8, pt = 22, pb = 40, iw = W - pl - pr, ih = H - pt - pb, bw = Math.min(34, iw / n * 0.6);
+            const x = i => pl + iw * (n === 1 ? 0.5 : (i + 0.5) / n);
+            const pos = historico.map((_, i) => { const d = det[off + i]; return d && Number(d.p) === pts[i] && Number(d.pos) > 0 ? Number(d.pos) : null; });
+            const comPos = pos.filter(v => v !== null), pMax = Math.max.apply(null, comPos.concat([1])), pMin = Math.min.apply(null, comPos.concat([pMax]));
+            const yPos = v => pt + (pMax === pMin ? ih / 2 : (v - pMin) / (pMax - pMin) * ih * 0.8 + ih * 0.1);
+            let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Evolução nos últimos ${n} torneios" style="display:block;max-width:420px;margin:0 auto;">`;
+            historico.forEach((_, i) => {
+                const h = Math.max(3, pts[i] / max * ih), d = det[off + i], rot = d && Number(d.p) === pts[i] && d.d ? new Date(d.d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '#' + (i + 1);
+                svg += `<rect x="${x(i) - bw / 2}" y="${pt + ih - h}" width="${bw}" height="${h}" rx="4" fill="#f26522" opacity=".28"/>`
+                    + `<text x="${x(i)}" y="${H - 17}" text-anchor="middle" font-size="11" font-weight="800" fill="#9a3412">+${pts[i]}</text>`
+                    + `<text x="${x(i)}" y="${H - 5}" text-anchor="middle" font-size="9" fill="#6b7280">${e(rot)}</text>`;
+            });
+            if (comPos.length >= 1) {
+                let linha = '';
+                pos.forEach((v, i) => { if (v !== null) linha += (linha ? ' L' : 'M') + x(i).toFixed(1) + ' ' + yPos(v).toFixed(1); });
+                if (comPos.length >= 2) svg += `<path d="${linha}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+                pos.forEach((v, i) => { if (v !== null) svg += `<circle cx="${x(i)}" cy="${yPos(v)}" r="4" fill="#2563eb"/><text x="${x(i)}" y="${yPos(v) - 8}" text-anchor="middle" font-size="10" font-weight="800" fill="#1d4ed8">${v}º</text>`; });
+            }
+            svg += '</svg>';
+            const leg = '<div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:.75rem;color:var(--gray);margin-top:6px;"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#f26522;opacity:.4;margin-right:4px"></i>Pontos no torneio</span>'
+                + (comPos.length ? '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb;margin-right:4px"></i>Posição no ranking</span>' : '<span>A posição passa a aparecer a partir dos próximos torneios</span>') + '</div>';
+            box.innerHTML = '<div style="font-weight:800;color:var(--dark);margin-bottom:6px;font-size:.95rem;">📈 Evolução (últimos ' + n + ' torneios)</div>' + svg + leg;
+            box.classList.remove('hidden');
+        }
         function renderizarFormaRecente(box, historico, detalhes) {
             const e = window.esc;
             if (!historico || historico.length === 0) { box.innerHTML = '<div class="forma-vazia">Ainda sem torneios no histórico.</div>'; return; }
@@ -5052,7 +5156,14 @@ tipoFiltroRanking.addEventListener('change', () => {
             let historico = Array.isArray(historicoExterno) ? historicoExterno : (playerDados ? (playerDados.historicoPontos || []) : []);
             
             let containerHist = document.getElementById('perfilUltimosTorneios');
-            renderizarFormaRecente(containerHist, historico, historicoTorneiosExterno || (playerDados ? playerDados.historicoTorneios : null));
+            const detHist = historicoTorneiosExterno || (playerDados ? playerDados.historicoTorneios : null);
+            renderizarFormaRecente(containerHist, historico.slice(-3), Array.isArray(detHist) ? detHist.slice(-3) : detHist);
+            try { renderizarEvolucao(document.getElementById('perfilEvolucao'), historico, detHist); } catch (err) { console.log('Gráfico de evolução indisponível:', err); }
+            completarNomesFormaRecente(nome, historico, detHist).then(det2 => {
+                if (det2 === detHist || tokPerfil !== window._perfilTok) return;
+                renderizarFormaRecente(containerHist, historico.slice(-3), Array.isArray(det2) ? det2.slice(-3) : det2);
+                renderizarEvolucao(document.getElementById('perfilEvolucao'), historico, det2);
+            }).catch(e => console.log('Nomes dos torneios indisponíveis:', e));
 
         // Limpa a busca anterior do H2H
             document.getElementById('inputH2H').value = '';
