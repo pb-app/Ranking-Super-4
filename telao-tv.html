@@ -378,6 +378,7 @@ var __values = (this && this.__values) || function(o) {
 /* =====================================================================
    MODO TELÃO — somente leitura. Nunca grava nada no banco.
    telao-tv.html?id=ID_DO_CAMPEONATO   (sem id: abre o campeonato em andamento)
+   telao-tv.html?id=A,B[&troca=45]               (reveza entre vários campeonatos; N = próximo)
    telao-tv.html?demo=super4|grupos|elim[&v=2]   (simulação para visualizar)
    ===================================================================== */
 var firebaseConfig = {
@@ -387,6 +388,8 @@ var firebaseConfig = {
 };
 var QS = new URLSearchParams(location.search);
 var ID = QS.get('id');
+var IDS = (ID || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+var TROCA = Math.max(10, parseInt(QS.get('troca'), 10) || 45);
 var DEMO = QS.get('demo');
 var VEL = Math.max(0.5, parseFloat(QS.get('v')) || 1);
 var $ = function (s) { return document.querySelector(s); };
@@ -1393,6 +1396,57 @@ function onJogos(mapa, alterados) {
             atualizarFaixa(novo);
     }
 }
+/* ---- revezamento entre campeonatos (?id=A,B&troca=45) ---- */
+var SLOTS = {};
+var slotAtual = null;
+var CAMPOS_SLOT = ['camp', 'inscritos', 'jogos', 'rank', 'pronto', 'iniciou', 'vista', 'pg', 'chaveIdx', 'prevInsc', 'prevFeitos', 'prevSlots', 'campVisto', 'ultimoId'];
+function novoSlot() { return { camp: null, inscritos: [], jogos: {}, rank: {}, pronto: { camp: false, insc: false, jogos: false }, iniciou: false, vista: null, pg: 0, chaveIdx: 0, prevInsc: null, prevFeitos: null, prevSlots: null, campVisto: { Ouro: null, Prata: null }, ultimoId: null }; }
+var proximaTroca = 0;
+function trocarCampeonato() {
+    if (IDS.length < 2 || S.anim || S.rodandoFila || S.fila.length)
+        return false;
+    var pronto = function (id) { var p = SLOTS[id].pronto; return p.camp && p.insc && p.jogos; };
+    var i = IDS.indexOf(slotAtual);
+    var alvoId = null;
+    for (var k = 1; k < IDS.length; k++) {
+        var id = IDS[(i + k) % IDS.length];
+        if (pronto(id)) {
+            alvoId = id;
+            break;
+        }
+    }
+    if (!alvoId)
+        return false;
+    var sai = SLOTS[slotAtual];
+    CAMPOS_SLOT.forEach(function (k) { sai[k] = S[k]; });
+    slotAtual = alvoId;
+    var ent = SLOTS[alvoId];
+    CAMPOS_SLOT.forEach(function (k) { S[k] = ent[k]; });
+    S.vista = null;
+    clearTimeout(S.ciclo);
+    S.ciclo = null;
+    if (!S.iniciou) {
+        iniciarSeProntos();
+    }
+    else {
+        verificarCampeoes(false);
+        render();
+    }
+    proximaTroca = Date.now() + TROCA * 1000;
+    return true;
+}
+function iniciarRodizio() {
+    if (IDS.length < 2)
+        return;
+    proximaTroca = Date.now() + TROCA * 1000;
+    setInterval(function () { if (Date.now() >= proximaTroca) {
+        if (!trocarCampeonato())
+            proximaTroca = Date.now() + 3000;
+    } }, 1000);
+    var d = $('#dica');
+    if (d)
+        d.textContent += ' • N = próximo campeonato';
+}
 /* ======================= FIRESTORE (REST) ======================= */
 function splashMsg(html, sub) { $('#splash').style.display = 'flex'; $('#splash').innerHTML = '<div class="bola">🎾</div><div>' + html + '</div>' + (sub ? '<small>' + sub + '</small>' : ''); }
 var FS = 'https://firestore.googleapis.com/v1/projects/' + firebaseConfig.projectId + '/databases/(default)/documents';
@@ -1472,114 +1526,143 @@ function fsLista(caminho) {
 }
 function iniciarFirebase() {
     return __awaiter(this, void 0, void 0, function () {
-        function baixarListas(c) {
-            return __awaiter(this, void 0, void 0, function () {
-                var sorteado, ins, ji, lj, mapa, jm, alt;
-                return __generator(this, function (_a) {
-                    switch (_a.label) {
-                        case 0:
-                            sorteado = ((c.sorteados || []).length > 0) || ((c.fasesMataMata || []).length > 0);
-                            if (!!sorteado) return [3 /*break*/, 2];
-                            return [4 /*yield*/, fsLista('campeonatos/' + ID + '/inscritos')];
-                        case 1:
-                            ins = (_a.sent()).map(function (d) { return d.data; }).sort(function (a, b) { return ((a.dataCriacao && a.dataCriacao.seconds) || 0) - ((b.dataCriacao && b.dataCriacao.seconds) || 0); });
-                            ji = JSON.stringify(ins);
-                            if (ji !== ultInsc) {
-                                ultInsc = ji;
-                                onInscritos(ins);
-                            }
-                            if (antJogos === null) {
-                                antJogos = {};
-                                onJogos({}, []);
-                            }
-                            return [2 /*return*/];
-                        case 2:
-                            if (ultInsc === null) {
-                                ultInsc = '[]';
-                                onInscritos([]);
-                            }
-                            return [4 /*yield*/, fsLista('campeonatos/' + ID + '/jogos')];
-                        case 3:
-                            lj = _a.sent();
-                            mapa = {}, jm = {};
-                            lj.forEach(function (d) { mapa[d.id] = d.data; jm[d.id] = JSON.stringify(d.data); });
-                            alt = antJogos ? Object.keys(jm).filter(function (id) { return antJogos[id] !== jm[id]; }) : [];
-                            if (antJogos === null || alt.length || Object.keys(jm).length !== Object.keys(antJogos).length) {
-                                antJogos = jm;
-                                onJogos(mapa, alt);
-                            }
-                            return [2 /*return*/];
-                    }
-                });
-            });
-        }
-        function ciclo() {
-            return __awaiter(this, void 0, void 0, function () {
-                var d, c, jc, mudou, seguranca, e_6;
-                return __generator(this, function (_a) {
-                    switch (_a.label) {
-                        case 0:
-                            _a.trys.push([0, 4, , 5]);
-                            return [4 /*yield*/, http(FS + '/campeonatos/' + encodeURIComponent(ID))];
-                        case 1:
-                            d = _a.sent();
-                            c = fsObj(d.fields), jc = JSON.stringify(c);
-                            setConexao(true);
-                            mudou = jc !== ultCamp;
-                            if (mudou) {
-                                ultCamp = jc;
-                                onCamp(c);
-                            }
-                            if (c.ranking && c.ranking !== rankingCarregado) {
-                                rankingCarregado = c.ranking;
-                                fsLista('rankings/' + c.ranking + '/jogadores').then(function (l) { var r = {}, fs = []; l.forEach(function (x) { r[x.data.nome] = x.data.pontos || 0; if (x.data.foto)
-                                    fs.push({ nome: x.data.nome, foto: x.data.foto }); }); S.rank = r; prepararFotos(fs); }).catch(function () { });
-                            }
-                            seguranca = c.atualizadoEm ? 600000 : 90000;
-                            if (!(mudou || ultListas === 0 || Date.now() - ultListas > seguranca)) return [3 /*break*/, 3];
-                            return [4 /*yield*/, baixarListas(c)];
-                        case 2:
-                            _a.sent();
-                            ultListas = Date.now();
-                            _a.label = 3;
-                        case 3:
-                            espera = 0;
-                            return [3 /*break*/, 5];
-                        case 4:
-                            e_6 = _a.sent();
-                            erro(e_6);
-                            return [3 /*break*/, 5];
-                        case 5:
-                            setTimeout(ciclo, espera || 20000);
-                            return [2 /*return*/];
-                    }
-                });
-            });
-        }
-        var ultCamp, ultInsc, antJogos, rankingCarregado, espera, ultListas, ultMarca, erro;
         return __generator(this, function (_a) {
-            if (!ID)
+            if (!IDS.length)
                 return [2 /*return*/, escolherCampeonato()];
-            ultCamp = null, ultInsc = null, antJogos = null, rankingCarregado = null, espera = 0, ultListas = 0, ultMarca = undefined;
-            erro = function (e) {
-                console.error(e);
-                if (e && e.status === 404) {
-                    splashMsg('Campeonato não encontrado', 'Use Esc para escolher outro.');
-                    return;
-                }
-                setConexao(false);
-                espera = Math.min(espera ? espera * 2 : 30000, 300000); // recua em caso de erro (inclui limite de cota 429)
-                if (!S.iniciou)
-                    splashMsg('Não foi possível ler os dados', (e && e.status === 429 ? 'Limite de leituras do banco atingido hoje. Tentando de novo em ' + Math.round(espera / 1000) + ' s.' : e && e.status === 403 ? 'Sem permissão de leitura no banco.' : 'Verifique a internet da TV. (' + (e && e.message) + ')'));
-            };
-            ciclo();
+            IDS.forEach(function (id) { SLOTS[id] = novoSlot(); });
+            slotAtual = IDS[0];
+            IDS.forEach(function (id) { ligarCampeonato(id); });
+            iniciarRodizio();
             return [2 /*return*/];
         });
     });
 }
+function ligarCampeonato(ID) {
+    var sl = SLOTS[ID];
+    var ativo = function () { return slotAtual === ID; };
+    var alvo = function () { return ativo() ? S : sl; };
+    var emCamp = function (c) { if (ativo())
+        onCamp(c);
+    else {
+        sl.camp = c;
+        sl.pronto.camp = true;
+    } };
+    var emInsc = function (l) { if (ativo())
+        onInscritos(l);
+    else {
+        sl.inscritos = l;
+        sl.pronto.insc = true;
+    } };
+    var emJogos = function (m, a) { if (ativo())
+        onJogos(m, a);
+    else {
+        sl.jogos = m;
+        sl.pronto.jogos = true;
+    } };
+    // Poucas leituras: consulta só o documento do campeonato (1 leitura) a cada 20 s e baixa
+    // inscritos/jogos apenas quando o campeonato muda (o app do organizador carimba atualizadoEm a cada gravação).
+    var ultCamp = null, ultInsc = null, antJogos = null, rankingCarregado = null, espera = 0, ultListas = 0, ultMarca = undefined;
+    var erro = function (e) {
+        console.error(e);
+        if (e && e.status === 404) {
+            if (ativo())
+                splashMsg('Campeonato não encontrado', 'Use Esc para escolher outro.');
+            return;
+        }
+        setConexao(false);
+        espera = Math.min(espera ? espera * 2 : 30000, 300000); // recua em caso de erro (inclui limite de cota 429)
+        if (ativo() && !S.iniciou)
+            splashMsg('Não foi possível ler os dados', (e && e.status === 429 ? 'Limite de leituras do banco atingido hoje. Tentando de novo em ' + Math.round(espera / 1000) + ' s.' : e && e.status === 403 ? 'Sem permissão de leitura no banco.' : 'Verifique a internet da TV. (' + (e && e.message) + ')'));
+    };
+    function baixarListas(c) {
+        return __awaiter(this, void 0, void 0, function () {
+            var sorteado, ins, ji, lj, mapa, jm, alt;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0:
+                        sorteado = ((c.sorteados || []).length > 0) || ((c.fasesMataMata || []).length > 0);
+                        if (!!sorteado) return [3 /*break*/, 2];
+                        return [4 /*yield*/, fsLista('campeonatos/' + ID + '/inscritos')];
+                    case 1:
+                        ins = (_a.sent()).map(function (d) { return d.data; }).sort(function (a, b) { return ((a.dataCriacao && a.dataCriacao.seconds) || 0) - ((b.dataCriacao && b.dataCriacao.seconds) || 0); });
+                        ji = JSON.stringify(ins);
+                        if (ji !== ultInsc) {
+                            ultInsc = ji;
+                            emInsc(ins);
+                        }
+                        if (antJogos === null) {
+                            antJogos = {};
+                            emJogos({}, []);
+                        }
+                        return [2 /*return*/];
+                    case 2:
+                        if (ultInsc === null) {
+                            ultInsc = '[]';
+                            emInsc([]);
+                        }
+                        return [4 /*yield*/, fsLista('campeonatos/' + ID + '/jogos')];
+                    case 3:
+                        lj = _a.sent();
+                        mapa = {}, jm = {};
+                        lj.forEach(function (d) { mapa[d.id] = d.data; jm[d.id] = JSON.stringify(d.data); });
+                        alt = antJogos ? Object.keys(jm).filter(function (id) { return antJogos[id] !== jm[id]; }) : [];
+                        if (antJogos === null || alt.length || Object.keys(jm).length !== Object.keys(antJogos).length) {
+                            antJogos = jm;
+                            emJogos(mapa, alt);
+                        }
+                        return [2 /*return*/];
+                }
+            });
+        });
+    }
+    function ciclo() {
+        return __awaiter(this, void 0, void 0, function () {
+            var d, c, jc, mudou, seguranca, e_6;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0:
+                        _a.trys.push([0, 4, , 5]);
+                        return [4 /*yield*/, http(FS + '/campeonatos/' + encodeURIComponent(ID))];
+                    case 1:
+                        d = _a.sent();
+                        c = fsObj(d.fields), jc = JSON.stringify(c);
+                        setConexao(true);
+                        mudou = jc !== ultCamp;
+                        if (mudou) {
+                            ultCamp = jc;
+                            emCamp(c);
+                        }
+                        if (c.ranking && c.ranking !== rankingCarregado) {
+                            rankingCarregado = c.ranking;
+                            fsLista('rankings/' + c.ranking + '/jogadores').then(function (l) { var r = {}, fs = []; l.forEach(function (x) { r[x.data.nome] = x.data.pontos || 0; if (x.data.foto)
+                                fs.push({ nome: x.data.nome, foto: x.data.foto }); }); alvo().rank = r; prepararFotos(fs); }).catch(function () { });
+                        }
+                        seguranca = c.atualizadoEm ? 600000 : 90000;
+                        if (!(mudou || ultListas === 0 || Date.now() - ultListas > seguranca)) return [3 /*break*/, 3];
+                        return [4 /*yield*/, baixarListas(c)];
+                    case 2:
+                        _a.sent();
+                        ultListas = Date.now();
+                        _a.label = 3;
+                    case 3:
+                        espera = 0;
+                        return [3 /*break*/, 5];
+                    case 4:
+                        e_6 = _a.sent();
+                        erro(e_6);
+                        return [3 /*break*/, 5];
+                    case 5:
+                        setTimeout(ciclo, espera || 20000);
+                        return [2 /*return*/];
+                }
+            });
+        });
+    }
+    ciclo();
+}
 function escolherCampeonato() {
     return __awaiter(this, void 0, void 0, function () {
-        var l, lista, ativos, as;
+        var l, lista, ativos, revezar, as;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0: return [4 /*yield*/, fsLista('campeonatos')];
@@ -1587,6 +1670,7 @@ function escolherCampeonato() {
                     l = _a.sent();
                     lista = l.map(function (d) { return Object.assign({ id: d.id }, d.data); }).sort(function (a, b) { return ((b.dataCriacao && b.dataCriacao.seconds) || 0) - ((a.dataCriacao && a.dataCriacao.seconds) || 0); });
                     ativos = lista.filter(function (x) { return x.status !== 'encerrado'; });
+                    revezar = ativos.length >= 2 ? "<a href=\"telao-tv.html?id=".concat(ativos.slice(0, 4).map(function (x) { return encodeURIComponent(x.id); }).join(','), "\" autofocus style=\"grid-column:1/-1;border-color:var(--laranja)\"><span class=\"st\">\uD83D\uDD04 REVEZAR</span><h3>Alternar os ").concat(Math.min(4, ativos.length), " campeonatos em andamento</h3><p>").concat(ativos.slice(0, 4).map(function (x) { return esc(x.nome); }).join(' • '), " \u2014 troca a cada ").concat(TROCA, "s</p></a>") : '';
                     if (ativos.length === 1 && !QS.get('escolher')) {
                         location.replace('telao-tv.html?id=' + encodeURIComponent(ativos[0].id));
                         return [2 /*return*/];
@@ -1596,8 +1680,8 @@ function escolherCampeonato() {
                         return [2 /*return*/];
                     }
                     $('#splash').style.display = 'flex';
-                    $('#splash').innerHTML = "<div style=\"font-size:54px\">Escolha o campeonato</div><div class=\"pick\">".concat(lista.slice(0, 8).map(function (x, i) {
-                        return "<a href=\"telao-tv.html?id=".concat(encodeURIComponent(x.id), "\" ").concat(i === 0 ? 'autofocus' : '', "><span class=\"st").concat(x.status === 'encerrado' ? ' enc' : '', "\">").concat(x.status === 'encerrado' ? 'ENCERRADO' : 'EM ANDAMENTO', "</span><h3>").concat(esc(x.nome), "</h3><p>").concat(esc(x.formato || ''), "</p></a>");
+                    $('#splash').innerHTML = "<div style=\"font-size:54px\">Escolha o campeonato</div><div class=\"pick\">".concat(revezar).concat(lista.slice(0, 8).map(function (x, i) {
+                        return "<a href=\"telao-tv.html?id=".concat(encodeURIComponent(x.id), "\" ").concat(i === 0 && !revezar ? 'autofocus' : '', "><span class=\"st").concat(x.status === 'encerrado' ? ' enc' : '', "\">").concat(x.status === 'encerrado' ? 'ENCERRADO' : 'EM ANDAMENTO', "</span><h3>").concat(esc(x.nome), "</h3><p>").concat(esc(x.formato || ''), "</p></a>");
                     }).join(''), "</div>\n    <small>Use as setas do controle e OK</small>");
                     as = Array.prototype.slice.call(document.querySelectorAll('.pick a'));
                     if (as[0])
@@ -1907,6 +1991,8 @@ addEventListener('keydown', function (e) {
         location.href = 'telao-tv.html?escolher=1';
     else if (e.key === 'r' || e.key === 'R')
         location.reload();
+    else if (e.key === 'n' || e.key === 'N')
+        trocarCampeonato();
 });
 var tCursor;
 addEventListener('mousemove', function () { document.body.classList.remove('sem-cursor'); clearTimeout(tCursor); tCursor = setTimeout(function () { return document.body.classList.add('sem-cursor'); }, 3000); });

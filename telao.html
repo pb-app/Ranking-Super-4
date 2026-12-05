@@ -223,6 +223,7 @@ svg.conn path.on{stroke:var(--ouro);stroke-width:4}
 /* =====================================================================
    MODO TELÃO — somente leitura. Nunca grava nada no banco.
    telao.html?id=ID_DO_CAMPEONATO   (sem id: abre o campeonato em andamento)
+   telao.html?id=A,B[&troca=45]               (reveza entre vários campeonatos; N = próximo)
    telao.html?demo=super4|grupos|elim[&v=2]   (simulação para visualizar)
    ===================================================================== */
 const firebaseConfig = {
@@ -231,7 +232,7 @@ const firebaseConfig = {
   storageBucket: "super-4-clube.firebasestorage.app", messagingSenderId: "831325355212", appId: "1:831325355212:web:3edbfca9005fb0be20d669"
 };
 const QS = new URLSearchParams(location.search);
-const ID = QS.get('id'); const DEMO = QS.get('demo'); const VEL = Math.max(0.5, parseFloat(QS.get('v')) || 1);
+const ID = QS.get('id'); const IDS = (ID || '').split(',').map(x => x.trim()).filter(Boolean); const TROCA = Math.max(10, parseInt(QS.get('troca'), 10) || 45); const DEMO = QS.get('demo'); const VEL = Math.max(0.5, parseFloat(QS.get('v')) || 1);
 const $ = s => document.querySelector(s);
 const PW = 1872, PH = 832;                    // área útil do palco
 const fm = (arr, f) => [].concat.apply([], arr.map(f));
@@ -747,6 +748,30 @@ function onJogos(mapa, alterados) {
   if (!S.anim) { render(); if (novo) atualizarFaixa(novo); }
 }
 
+/* ---- revezamento entre campeonatos (?id=A,B&troca=45) ---- */
+const SLOTS = {}; let slotAtual = null;
+const CAMPOS_SLOT = ['camp', 'inscritos', 'jogos', 'rank', 'pronto', 'iniciou', 'vista', 'pg', 'chaveIdx', 'prevInsc', 'prevFeitos', 'prevSlots', 'campVisto', 'ultimoId'];
+function novoSlot() { return { camp: null, inscritos: [], jogos: {}, rank: {}, pronto: { camp: false, insc: false, jogos: false }, iniciou: false, vista: null, pg: 0, chaveIdx: 0, prevInsc: null, prevFeitos: null, prevSlots: null, campVisto: { Ouro: null, Prata: null }, ultimoId: null }; }
+let proximaTroca = 0;
+function trocarCampeonato() {
+  if (IDS.length < 2 || S.anim || S.rodandoFila || S.fila.length) return false;
+  const pronto = id => { const p = SLOTS[id].pronto; return p.camp && p.insc && p.jogos; };
+  const i = IDS.indexOf(slotAtual); let alvoId = null;
+  for (let k = 1; k < IDS.length; k++) { const id = IDS[(i + k) % IDS.length]; if (pronto(id)) { alvoId = id; break; } }
+  if (!alvoId) return false;
+  const sai = SLOTS[slotAtual]; CAMPOS_SLOT.forEach(k => { sai[k] = S[k]; });
+  slotAtual = alvoId; const ent = SLOTS[alvoId]; CAMPOS_SLOT.forEach(k => { S[k] = ent[k]; });
+  S.vista = null; clearTimeout(S.ciclo); S.ciclo = null;
+  if (!S.iniciou) { iniciarSeProntos(); } else { verificarCampeoes(false); render(); }
+  proximaTroca = Date.now() + TROCA * 1000; return true;
+}
+function iniciarRodizio() {
+  if (IDS.length < 2) return;
+  proximaTroca = Date.now() + TROCA * 1000;
+  setInterval(() => { if (Date.now() >= proximaTroca) { if (!trocarCampeonato()) proximaTroca = Date.now() + 3000; } }, 1000);
+  const d = $('#dica'); if (d) d.textContent += ' • N = próximo campeonato';
+}
+
 /* ======================= FIREBASE ======================= */
 function splashMsg(html, sub) { $('#splash').style.display = 'flex'; $('#splash').innerHTML = `<div class="bola">🎾</div><div>${html}</div>${sub ? `<small>${sub}</small>` : ''}`; }
 async function iniciarFirebase() {
@@ -756,31 +781,46 @@ async function iniciarFirebase() {
   const db = getFirestore(initializeApp(firebaseConfig));
   if (!ID) return escolherCampeonato(db, { collection, query, orderBy, getDocs });
   const erro = e => { console.error(e); splashMsg('Não foi possível ler os dados', e && e.code === 'permission-denied' ? 'Sem permissão de leitura no Firestore.' : 'Verifique a internet da TV.'); };
+  // Cada campeonato tem seu "slot" com listeners sempre ligados (só leem mudanças). Só o campeonato na tela alimenta o estado S.
+  IDS.forEach(id => { SLOTS[id] = novoSlot(); });
+  slotAtual = IDS[0];
+  IDS.forEach(id => ligarCampeonato(id, db, { doc, collection, onSnapshot, query, orderBy, getDocs }, erro));
+  iniciarRodizio();
+}
+function ligarCampeonato(id, db, { doc, collection, onSnapshot, query, orderBy, getDocs }, erro) {
+  const sl = SLOTS[id]; const ativo = () => slotAtual === id; const alvo = () => ativo() ? S : sl;
   let rankingCarregado = null;
-  onSnapshot(doc(db, 'campeonatos', ID), snap => {
-    if (!snap.exists()) { splashMsg('Campeonato não encontrado', 'Use Esc para escolher outro.'); return; }
-    const c = snap.data(); onCamp(c); setConexao(true);
+  onSnapshot(doc(db, 'campeonatos', id), snap => {
+    if (!snap.exists()) { if (ativo()) splashMsg('Campeonato não encontrado', 'Use Esc para escolher outro.'); return; }
+    const c = snap.data();
+    if (ativo()) { onCamp(c); setConexao(true); } else { sl.camp = c; sl.pronto.camp = true; }
     if (c.ranking && c.ranking !== rankingCarregado) {
       rankingCarregado = c.ranking;
-      getDocs(collection(db, 'rankings', c.ranking, 'jogadores')).then(s => { const r = {}, fs = []; s.forEach(d => { const x = d.data(); r[x.nome] = x.pontos || 0; if (x.foto) fs.push({ nome: x.nome, foto: x.foto }); }); S.rank = r; prepararFotos(fs); }).catch(() => {});
+      getDocs(collection(db, 'rankings', c.ranking, 'jogadores')).then(s2 => { const r = {}, fs = []; s2.forEach(d => { const x = d.data(); r[x.nome] = x.pontos || 0; if (x.foto) fs.push({ nome: x.nome, foto: x.foto }); }); alvo().rank = r; prepararFotos(fs); }).catch(() => {});
     }
   }, erro);
-  onSnapshot(query(collection(db, 'campeonatos', ID, 'inscritos'), orderBy('dataCriacao', 'asc')), snap => onInscritos(snap.docs.map(d => d.data())), erro);
+  onSnapshot(query(collection(db, 'campeonatos', id, 'inscritos'), orderBy('dataCriacao', 'asc')), snap => {
+    const lista = snap.docs.map(d => d.data());
+    if (ativo()) onInscritos(lista); else { sl.inscritos = lista; sl.pronto.insc = true; }
+  }, erro);
   let primeira = true;
-  onSnapshot(collection(db, 'campeonatos', ID, 'jogos'), snap => {
+  onSnapshot(collection(db, 'campeonatos', id, 'jogos'), snap => {
     const mapa = {}; snap.forEach(d => mapa[d.id] = d.data());
-    const alt = primeira ? [] : snap.docChanges().filter(x => x.type !== 'removed').map(x => x.doc.id); primeira = false; onJogos(mapa, alt);
+    const alt = primeira ? [] : snap.docChanges().filter(x => x.type !== 'removed').map(x => x.doc.id); primeira = false;
+    if (ativo()) onJogos(mapa, alt); else { sl.jogos = mapa; sl.pronto.jogos = true; }
   }, erro);
 }
+
 async function escolherCampeonato(db, { collection, query, orderBy, getDocs }) {
   const snap = await getDocs(query(collection(db, 'campeonatos'), orderBy('dataCriacao', 'desc')));
   const lista = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   const ativos = lista.filter(x => x.status !== 'encerrado');
+  const revezar = ativos.length >= 2 ? `<a href="telao.html?id=${ativos.slice(0, 4).map(x => encodeURIComponent(x.id)).join(',')}" autofocus style="grid-column:1/-1;border-color:var(--laranja)"><span class="st">🔄 REVEZAR</span><h3>Alternar os ${Math.min(4, ativos.length)} campeonatos em andamento</h3><p>${ativos.slice(0, 4).map(x => esc(x.nome)).join(' • ')} — troca a cada ${TROCA}s</p></a>` : '';
   if (ativos.length === 1 && !QS.get('escolher')) { location.replace('telao.html?id=' + encodeURIComponent(ativos[0].id)); return; }
   if (!lista.length) { splashMsg('Nenhum campeonato encontrado'); return; }
   $('#splash').style.display = 'flex';
-  $('#splash').innerHTML = `<div style="font-size:54px">Escolha o campeonato</div><div class="pick">${lista.slice(0, 8).map((x, i) =>
-    `<a href="telao.html?id=${encodeURIComponent(x.id)}" ${i === 0 ? 'autofocus' : ''}><span class="st${x.status === 'encerrado' ? ' enc' : ''}">${x.status === 'encerrado' ? 'ENCERRADO' : 'EM ANDAMENTO'}</span><h3>${esc(x.nome)}</h3><p>${esc(x.formato || '')}</p></a>`).join('')}</div>
+  $('#splash').innerHTML = `<div style="font-size:54px">Escolha o campeonato</div><div class="pick">${revezar}${lista.slice(0, 8).map((x, i) =>
+    `<a href="telao.html?id=${encodeURIComponent(x.id)}" ${i === 0 && !revezar ? 'autofocus' : ''}><span class="st${x.status === 'encerrado' ? ' enc' : ''}">${x.status === 'encerrado' ? 'ENCERRADO' : 'EM ANDAMENTO'}</span><h3>${esc(x.nome)}</h3><p>${esc(x.formato || '')}</p></a>`).join('')}</div>
     <small>Use as setas do controle e OK</small>`;
   const as = [...document.querySelectorAll('.pick a')]; if (as[0]) as[0].focus();
   addEventListener('keydown', e => { const i = as.indexOf(document.activeElement); if (['ArrowRight', 'ArrowDown'].includes(e.key)) { const t = as[Math.min(as.length - 1, i + 1)]; if (t) t.focus(); } if (['ArrowLeft', 'ArrowUp'].includes(e.key)) { const t = as[Math.max(0, i - 1)]; if (t) t.focus(); } });
@@ -851,6 +891,7 @@ addEventListener('keydown', e => {
   else if (e.key === ' ') { e.preventDefault(); pular(); }
   else if (e.key === 'Escape' && !document.fullscreenElement) location.href = 'telao.html?escolher=1';
   else if (e.key === 'r' || e.key === 'R') location.reload();
+  else if (e.key === 'n' || e.key === 'N') trocarCampeonato();
 });
 let tCursor; addEventListener('mousemove', () => { document.body.classList.remove('sem-cursor'); clearTimeout(tCursor); tCursor = setTimeout(() => document.body.classList.add('sem-cursor'), 3000); });
 async function manterTelaLigada() { try { if (navigator.wakeLock) { await navigator.wakeLock.request('screen'); } } catch (e) {} }
