@@ -1074,6 +1074,7 @@
                         <button id="btnTelao" type="button" role="menuitem" onclick="abrirTelao()" class="acao-item" title="Abre a tela para TV/Chromecast"><span class="ai">📺</span><span>Modo Telão</span></button>
                         <button id="btnDivulgar" type="button" role="menuitem" onclick="abrirDivulgar()" class="acao-item" title="Mensagem pronta com o link do campeonato para os grupos"><span class="ai">📣</span><span>Divulgar (WhatsApp)</span></button>
                         <button id="btnLinkTelao" type="button" role="menuitem" onclick="copiarLinkTelao()" class="acao-item" title="Copia o link para abrir na TV"><span class="ai">🔗</span><span>Link do Telão</span></button>
+                        <button id="btnSortearNovamenteMenu" type="button" role="menuitem" onclick="sortearNovamente()" class="acao-item hidden" title="Refaz o sorteio dos grupos/chaves (apaga o atual)"><span class="ai">🔄</span><span>Sortear novamente</span></button>
                         <button id="btnDistribuirQuadras" type="button" role="menuitem" onclick="distribuirQuadras()" class="acao-item hidden" title="Atribui quadras em sequência aos jogos que ainda não têm"><span class="ai">📍</span><span>Distribuir quadras</span></button>
                         <button id="btnExportarExcel" type="button" role="menuitem" onclick="exportarTorneioPDF()" class="acao-item hidden"><span class="ai">📄</span><span>Baixar PDF do Torneio</span></button>
                         <button id="btnExcluirTorneio" type="button" role="menuitem" class="acao-item perigo hidden"><span class="ai">🗑</span><span>Excluir Torneio</span></button>
@@ -1142,6 +1143,8 @@
                         <button id="btnFaseProxima" class="btn btn-outline" style="padding: 6px 15px; font-size: 1.1rem; border-radius: 6px; border: none; color: var(--blue-link) !important;">➡</button>
                     </div>
 
+                    <button id="btnSortearNovamente" type="button" class="btn hidden" onclick="sortearNovamente()" style="width: 100%; margin: 12px 0 4px; background: var(--blue-link);">🔄 Sortear novamente</button>
+
                     <div id="painelTrocaGrupos" class="hidden" style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px dashed #94a3b8; margin-top: 15px; margin-bottom: 20px;">
                         <h4 style="color: var(--dark); margin-bottom: 10px; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">🔄 Troca Manual de Grupos</h4>
                         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
@@ -1188,7 +1191,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v85 🔄
+    v86 🔄
 </div>
     </footer>
 
@@ -1774,7 +1777,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v85";
+        const APP_VERSION = "v86";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -2071,6 +2074,7 @@ if (camp.ranking && (isLogged || abaAtual !== 'inscritos')) window.garantirRanki
                     // DESENHAR OS GRUPOS NA TELA
                     renderizarGrupos(camp.sorteados);
                 }
+                window.atualizarBotaoSortearNovamente();
                 
                 if (camp.fasesMataMata && camp.fasesMataMata.length > 0) {
                     window.fasesMataMata = camp.fasesMataMata;
@@ -3093,8 +3097,12 @@ window.jogosSalvos = novosJogosSalvos;
                 }
             }
 
-            if (torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0) {
-                if (!await confirmar("O torneio já foi sorteado! Gerar novamente vai APAGAR o chaveamento. Continuar?", {perigo:true, ok:"Gerar novamente"})) return;
+            const jaSorteado = !!(torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0);
+            if (jaSorteado) {
+                if (torneioAbertoData.status === 'encerrado') { alert("Este torneio já foi encerrado — não dá para sortear novamente."); return; }
+                const nPlacares = Object.keys(jogosSalvos || {}).length;
+                const aviso = nPlacares > 0 ? `\n\n⚠️ ${nPlacares} placar(es) já lançado(s) também serão APAGADOS.` : '';
+                if (!await confirmar("O torneio já foi sorteado! Sortear novamente vai APAGAR os grupos e o chaveamento atuais." + aviso + " Continuar?", {perigo:true, ok:"Sortear novamente"})) return;
             }
 
             document.getElementById('btnGerarChaves').textContent = "A buscar Ranking...";
@@ -3180,23 +3188,18 @@ window.jogosSalvos = novosJogosSalvos;
                 let norm = [...restantes].sort(() => Math.random() - 0.5);
                 let tentativaSorteados = [];
 
-                if (formatoAberto.includes("Super 4")) {
-                    let gruposTemp = Array.from({ length: numGrupos }, () => []);
-                    for(let i=0; i<numGrupos; i++) { if(s1.length > 0) gruposTemp[i].push(s1.pop()); }
-                    for(let i=0; i<numGrupos; i++) { if(s2.length > 0) gruposTemp[i].push(s2.pop()); }
-                    
-                    let idx = 0;
-                    while(norm.length > 0) { gruposTemp[idx % numGrupos].push(norm.pop()); idx++; }
-                    
-                    tentativaSorteados = new Array(inscritosComPontos.length);
-                    for (let g = 0; g < numGrupos; g++) {
-                        for (let j = 0; j < gruposTemp[g].length; j++) { 
-                            tentativaSorteados[g + j * numGrupos] = gruposTemp[g][j]; 
-                        }
+                if (isGrupos) {
+                    // v86: monta "linhas": 1ª linha = 1 C1 por grupo, 2ª = 1 C2 por grupo, depois os demais.
+                    // Cabeças de chave a mais (acima de 1 por grupo) entram no sorteio comum — ninguém é descartado
+                    // e os grupos ficam sempre equilibrados (posição i vai para o grupo i % numGrupos).
+                    const linha1 = s1.slice(0, numGrupos);
+                    const linha2 = s2.slice(0, numGrupos);
+                    const sobra = [...s1.slice(numGrupos), ...s2.slice(numGrupos), ...norm].sort(() => Math.random() - 0.5);
+                    tentativaSorteados = [...linha1, ...linha2, ...sobra];
+                    if (tentativaSorteados.length !== inscritosComPontos.length) {
+                        alert("🚨 Sorteio cancelado: o sorteio ficou com " + tentativaSorteados.length + " de " + inscritosComPontos.length + " inscritos. Nada foi alterado — tente sortear novamente.");
+                        document.getElementById('btnGerarChaves').innerHTML = "⚙ Gerar Confrontos"; document.getElementById('btnGerarChaves').disabled = false; return;
                     }
-                    tentativaSorteados = tentativaSorteados.filter(item => item !== undefined);
-                } else if (isGrupos) {
-                    tentativaSorteados = [...s1, ...s2, ...norm];
                 } else {
                     let mSeeds = inscritosComPontos.filter(i => i.isSeed || i.nivelSeed === 1 || i.nivelSeed === 2).sort(() => Math.random() - 0.5);
                     let mNormais = inscritosComPontos.filter(i => !i.isSeed && i.nivelSeed !== 1 && i.nivelSeed !== 2).sort(() => Math.random() - 0.5);
@@ -3248,6 +3251,16 @@ window.jogosSalvos = novosJogosSalvos;
             });
 
             document.getElementById('btnGerarChaves').textContent = "A Gerar...";
+            if (jaSorteado) {
+                // novo sorteio: placares do sorteio anterior não valem mais (evita reaparecerem ao recarregar)
+                try {
+                    const antigos = await getDocs(collection(db, "campeonatos", torneioAbertoId, "jogos"));
+                    await Promise.all(antigos.docs.map(d => deleteDoc(doc(db, "campeonatos", torneioAbertoId, "jogos", d.id))));
+                } catch (e) {
+                    alert("Não consegui limpar os placares antigos: " + e.message + "\nO sorteio anterior foi mantido.");
+                    document.getElementById('btnGerarChaves').innerHTML = "⚙ Gerar Confrontos"; document.getElementById('btnGerarChaves').disabled = false; return;
+                }
+            }
             torneioAbertoData.sorteados = sorteados; jogosSalvos = {}; 
 
             if (isGrupos) {
@@ -3286,9 +3299,17 @@ window.jogosSalvos = novosJogosSalvos;
             document.getElementById('area-add-inscritos').classList.add('hidden');
             document.getElementById('avisoChaves').classList.add('hidden');
             document.getElementById('btnGerarChaves').classList.add('hidden');
+            window.atualizarBotaoSortearNovamente();
             window.atualizarAbas();
             window.definirAba(torneioTemGrupos() && !temMataMata() ? 'grupos' : 'mata');
         });
+
+        // v86: botão visível "Sortear novamente" (organizador, torneio sorteado e não encerrado)
+        window.sortearNovamente = function() { document.getElementById('btnGerarChaves').click(); };
+        window.atualizarBotaoSortearNovamente = function() {
+            const pode = !!(isLogged && torneioAbertoData && torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0 && torneioAbertoData.status !== 'encerrado');
+            ['btnSortearNovamente', 'btnSortearNovamenteMenu'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !pode); });
+        };
 
         // ===== HISTÓRICO DO SORTEIO (v82) =====
         // Carrega direto do banco os últimos campeonatos encerrados (independe da lista da tela) e
