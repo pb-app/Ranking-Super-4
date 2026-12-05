@@ -61,31 +61,43 @@ async function fsLista(caminho) {
   return docs.map(d => ({ id: idDe(d.name), data: fsObj(d.fields) }));
 }
 async function iniciarFirebase() {
-  if (!ID) return escolherCampeonato();
+  if (!IDS.length) return escolherCampeonato();
+  IDS.forEach(function (id) { SLOTS[id] = novoSlot(); });
+  slotAtual = IDS[0];
+  IDS.forEach(function (id) { ligarCampeonato(id); });
+  iniciarRodizio();
+}
+function ligarCampeonato(ID) {
+  var sl = SLOTS[ID];
+  var ativo = function () { return slotAtual === ID; };
+  var alvo = function () { return ativo() ? S : sl; };
+  var emCamp = function (c) { if (ativo()) onCamp(c); else { sl.camp = c; sl.pronto.camp = true; } };
+  var emInsc = function (l) { if (ativo()) onInscritos(l); else { sl.inscritos = l; sl.pronto.insc = true; } };
+  var emJogos = function (m, a) { if (ativo()) onJogos(m, a); else { sl.jogos = m; sl.pronto.jogos = true; } };
   // Poucas leituras: consulta só o documento do campeonato (1 leitura) a cada 20 s e baixa
   // inscritos/jogos apenas quando o campeonato muda (o app do organizador carimba atualizadoEm a cada gravação).
   let ultCamp = null, ultInsc = null, antJogos = null, rankingCarregado = null, espera = 0, ultListas = 0, ultMarca = undefined;
   const erro = e => {
     console.error(e);
-    if (e && e.status === 404) { splashMsg('Campeonato não encontrado', 'Use Esc para escolher outro.'); return; }
+    if (e && e.status === 404) { if (ativo()) splashMsg('Campeonato não encontrado', 'Use Esc para escolher outro.'); return; }
     setConexao(false);
     espera = Math.min(espera ? espera * 2 : 30000, 300000); // recua em caso de erro (inclui limite de cota 429)
-    if (!S.iniciou) splashMsg('Não foi possível ler os dados', (e && e.status === 429 ? 'Limite de leituras do banco atingido hoje. Tentando de novo em ' + Math.round(espera / 1000) + ' s.' : e && e.status === 403 ? 'Sem permissão de leitura no banco.' : 'Verifique a internet da TV. (' + (e && e.message) + ')'));
+    if (ativo() && !S.iniciou) splashMsg('Não foi possível ler os dados', (e && e.status === 429 ? 'Limite de leituras do banco atingido hoje. Tentando de novo em ' + Math.round(espera / 1000) + ' s.' : e && e.status === 403 ? 'Sem permissão de leitura no banco.' : 'Verifique a internet da TV. (' + (e && e.message) + ')'));
   };
   async function baixarListas(c) {
     const sorteado = ((c.sorteados || []).length > 0) || ((c.fasesMataMata || []).length > 0);
     if (!sorteado) {
       const ins = (await fsLista('campeonatos/' + ID + '/inscritos')).map(d => d.data).sort((a, b) => ((a.dataCriacao && a.dataCriacao.seconds) || 0) - ((b.dataCriacao && b.dataCriacao.seconds) || 0));
       const ji = JSON.stringify(ins);
-      if (ji !== ultInsc) { ultInsc = ji; onInscritos(ins); }
-      if (antJogos === null) { antJogos = {}; onJogos({}, []); }
+      if (ji !== ultInsc) { ultInsc = ji; emInsc(ins); }
+      if (antJogos === null) { antJogos = {}; emJogos({}, []); }
       return;
     }
-    if (ultInsc === null) { ultInsc = '[]'; onInscritos([]); }
+    if (ultInsc === null) { ultInsc = '[]'; emInsc([]); }
     const lj = await fsLista('campeonatos/' + ID + '/jogos');
     const mapa = {}, jm = {}; lj.forEach(d => { mapa[d.id] = d.data; jm[d.id] = JSON.stringify(d.data); });
     const alt = antJogos ? Object.keys(jm).filter(id => antJogos[id] !== jm[id]) : [];
-    if (antJogos === null || alt.length || Object.keys(jm).length !== Object.keys(antJogos).length) { antJogos = jm; onJogos(mapa, alt); }
+    if (antJogos === null || alt.length || Object.keys(jm).length !== Object.keys(antJogos).length) { antJogos = jm; emJogos(mapa, alt); }
   }
   async function ciclo() {
     try {
@@ -93,10 +105,10 @@ async function iniciarFirebase() {
       const c = fsObj(d.fields), jc = JSON.stringify(c);
       setConexao(true);
       const mudou = jc !== ultCamp;
-      if (mudou) { ultCamp = jc; onCamp(c); }
+      if (mudou) { ultCamp = jc; emCamp(c); }
       if (c.ranking && c.ranking !== rankingCarregado) {
         rankingCarregado = c.ranking;
-        fsLista('rankings/' + c.ranking + '/jogadores').then(l => { const r = {}, fs = []; l.forEach(x => { r[x.data.nome] = x.data.pontos || 0; if (x.data.foto) fs.push({ nome: x.data.nome, foto: x.data.foto }); }); S.rank = r; prepararFotos(fs); }).catch(() => {});
+        fsLista('rankings/' + c.ranking + '/jogadores').then(l => { const r = {}, fs = []; l.forEach(x => { r[x.data.nome] = x.data.pontos || 0; if (x.data.foto) fs.push({ nome: x.data.nome, foto: x.data.foto }); }); alvo().rank = r; prepararFotos(fs); }).catch(() => {});
       }
       const seguranca = c.atualizadoEm ? 600000 : 90000; // sem carimbo (app antigo): confere a cada 90 s
       if (mudou || ultListas === 0 || Date.now() - ultListas > seguranca) { await baixarListas(c); ultListas = Date.now(); }
