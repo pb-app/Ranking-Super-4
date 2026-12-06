@@ -1191,7 +1191,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v86 🔄
+    v87 🔄
 </div>
     </footer>
 
@@ -1777,7 +1777,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v86";
+        const APP_VERSION = "v87";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -4907,7 +4907,13 @@ tipoFiltroRanking.addEventListener('change', () => {
         onSnapshot(query(collection(db, "categoriasRanking"), orderBy("nome")), (snapshot) => {
             selectRankingCreate.innerHTML = '<option value="">Selecione um ranking...</option>'; selectRankingFilter.innerHTML = ''; listaCategoriasUI.innerHTML = '';
             if (snapshot.empty) { selectRankingFilter.innerHTML = '<option value="">Nenhuma categoria</option>'; listaCategoriasUI.innerHTML = '<li style="color:var(--gray); padding:15px; text-align:center;">Crie a primeira categoria!</li>'; return; }
-            snapshot.forEach((docSnap) => {
+            // v87: categorias mais novas primeiro (ex.: 2027 antes de 2026); dentro do mesmo ano, ordem alfabética
+            const anoDe = (n) => { const m = String(n || '').match(/(19|20)\d{2}/); return m ? parseInt(m[0], 10) : 0; };
+            const docsOrd = snapshot.docs.slice().sort((a, b) => {
+                const na = a.data().nome || '', nb = b.data().nome || '';
+                return (anoDe(nb) - anoDe(na)) || na.localeCompare(nb, 'pt-BR');
+            });
+            docsOrd.forEach((docSnap) => {
                 const cat = docSnap.data().nome; const id = docSnap.id;
                 selectRankingCreate.innerHTML += `<option value="${cat}">${cat}</option>`; selectRankingFilter.innerHTML += `<option value="${cat}">${cat}</option>`;
                 const li = document.createElement('li'); li.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid var(--border);";
