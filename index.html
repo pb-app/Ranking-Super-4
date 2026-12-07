@@ -1190,7 +1190,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v89 🔄
+    v90 🔄
 </div>
     </footer>
 
@@ -1776,7 +1776,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v89";
+        const APP_VERSION = "v90";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -3092,7 +3092,11 @@ window.jogosSalvos = novosJogosSalvos;
                     }
                     if (okPar) {
                         const g4 = Math.floor(nIns / 4) - 2;
-                        if (!await confirmar(`Com ${nIns} inscritos os grupos serão: ${g4} grupo(s) de 4 + 2 grupos de 5.\n\nNos grupos de 5 cada jogador faz 4 jogos (5 rodadas, um descansa em cada). Continuar?`, {ok:"Sortear"})) return;
+                        const modoS4 = (torneioAbertoData && torneioAbertoData.super4Modo) || 'normal';
+                        const destino5 = modoS4 === 'sortudo'
+                            ? 'os 5ºs colocados entram no sorteio da Chave Prata junto com os 4ºs'
+                            : 'os 5ºs colocados dos dois grupos formam dupla entre si na Chave Prata';
+                        if (!await confirmar(`Com ${nIns} inscritos os grupos serão: ${g4} grupo(s) de 4 + 2 grupos de 5.\n\nNos grupos de 5 cada jogador faz 4 jogos (5 rodadas, um descansa em cada).\n\nNinguém é eliminado na fase de grupos: 1º e 2º vão para a Chave Ouro, 3º e 4º para a Prata e ${destino5}. Continuar?`, {ok:"Sortear"})) return;
                     }
                 }
             }
