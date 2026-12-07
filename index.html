@@ -1143,7 +1143,6 @@
                         <button id="btnFaseProxima" class="btn btn-outline" style="padding: 6px 15px; font-size: 1.1rem; border-radius: 6px; border: none; color: var(--blue-link) !important;">➡</button>
                     </div>
 
-                    <button id="btnCancelarSorteio" type="button" class="btn btn-outline hidden" onclick="cancelarSorteio()" style="width: 100%; margin: 12px 0 4px; border-color: #ef4444; color: #ef4444 !important;">↩️ Cancelar sorteio e voltar às inscrições</button>
 
                     <div id="painelTrocaGrupos" class="hidden" style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px dashed #94a3b8; margin-top: 15px; margin-bottom: 20px;">
                         <h4 style="color: var(--dark); margin-bottom: 10px; font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">🔄 Troca Manual de Grupos</h4>
@@ -1191,7 +1190,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v88 🔄
+    v89 🔄
 </div>
     </footer>
 
@@ -1777,7 +1776,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v88";
+        const APP_VERSION = "v89";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -3309,7 +3308,7 @@ window.jogosSalvos = novosJogosSalvos;
         // Apaga grupos, chaves e placares e reabre a lista de inscritos para ajustar e sortear de novo pelo botão normal.
         window.atualizarBotaoCancelarSorteio = function() {
             const pode = !!(isLogged && torneioAbertoData && torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0 && torneioAbertoData.status !== 'encerrado');
-            ['btnCancelarSorteio', 'btnCancelarSorteioMenu'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !pode); });
+            const el = document.getElementById('btnCancelarSorteioMenu'); if (el) el.classList.toggle('hidden', !pode);
         };
         window.cancelarSorteio = async function() {
             if (!isLogged || !torneioAbertoId || !torneioAbertoData) return;
