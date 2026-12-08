@@ -1191,7 +1191,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v91 🔄
+    v92 🔄
 </div>
     </footer>
 
@@ -1777,7 +1777,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v91";
+        const APP_VERSION = "v92";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -5182,7 +5182,7 @@ tipoFiltroRanking.addEventListener('change', () => {
               if (_det) {
                   const _o = _pjT && _pjT.titulosOuro, _p = _pjT && _pjT.titulosPrata;
                   if (titulos > 0 && (_o != null || _p != null)) {
-                      _det.innerHTML = `<span style="color:#d97706;">🥇 ${_o || 0} Ouro</span><br><span style="color:#64748b;">🥈 ${_p || 0} Prata</span>`;
+                      _det.innerHTML = [(_o > 0 ? `<span style="color:#d97706;">🥇 ${_o} Ouro</span>` : ''), (_p > 0 ? `<span style="color:#64748b;">🥈 ${_p} Prata</span>` : '')].filter(Boolean).join('<br>');
                   } else { _det.innerHTML = ''; }
               } }
             document.getElementById('perfilVitorias').textContent = vitorias; document.getElementById('perfilDerrotas').textContent = derrotas; document.getElementById('perfilAproveitamento').textContent = aproveitamento + '%';
