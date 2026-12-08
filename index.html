@@ -619,6 +619,7 @@
                 <button type="button" id="btnPerfilProximo" class="perfil-seta" aria-label="Próximo jogador" title="Próximo (→)">&#8250;</button>
             </div>
             <div id="perfilPosicaoNav" style="font-size: 0.75rem; color: var(--gray); margin-bottom: 6px; min-height: 1em;"></div>
+            <div id="perfilPosicao" style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin: 0 0 12px;"></div>
             <p class="perfil-sub" style="color: var(--blue-link); margin-bottom: 25px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">Estatísticas Oficiais</p>
             
             <div class="perfil-stats" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #f9fafb; padding: 15px; border-radius: 12px; margin-bottom: 25px; border: 1px solid var(--border);">
@@ -1191,7 +1192,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v92 🔄
+    v93 🔄
 </div>
     </footer>
 
@@ -1777,7 +1778,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v92";
+        const APP_VERSION = "v93";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -4981,6 +4982,44 @@ tipoFiltroRanking.addEventListener('change', () => {
         };
 
         // --- SISTEMA DE MEDALHAS E CONQUISTAS ATUALIZADO ---
+        // v93: posição no ranking (+ variação no último torneio, sequência subindo) e melhor campanha
+        function renderizarPosicaoCampanha(nome, detHist) {
+            const box = document.getElementById('perfilPosicao'); if (!box) return;
+            const sel = document.getElementById('filtroVisualRanking');
+            const rn = sel && (sel.options[sel.selectedIndex] || {}).text;
+            const daLista = (window.rankingDadosCache || {})[rn] || [];
+            const doTorneio = Object.values(window.rankingJogadoresCache || {});
+            let lista = window.perfilNav ? (daLista.length ? daLista : doTorneio) : (doTorneio.length ? doTorneio : daLista);
+            if (!lista.some(j => j && j.nome === nome)) lista = lista === daLista ? doTorneio : daLista;
+            const eu = lista.find(j => j && j.nome === nome);
+            const chip = (txt, cor, fundo) => `<span style="font-size:.75rem;font-weight:700;padding:4px 10px;border-radius:999px;background:${fundo};color:${cor};">${txt}</span>`;
+            let html = '';
+            if (eu && lista.length > 1) {
+                const meus = Number(eu.pontos) || 0;
+                const pos = 1 + lista.filter(j => (Number(j.pontos) || 0) > meus).length;
+                let extra = '';
+                const det = Array.isArray(detHist) ? detHist.filter(d => d && Number(d.pos) > 0) : [];
+                if (det.length >= 2) {
+                    const delta = Number(det[det.length - 2].pos) - Number(det[det.length - 1].pos);
+                    if (delta > 0) extra = ` <span style="color:#16a34a;">▲${delta}</span>`; else if (delta < 0) extra = ` <span style="color:#dc2626;">▼${-delta}</span>`; else extra = ' <span style="color:#6b7280;">＝</span>';
+                }
+                html += chip(`🏅 ${pos}º de ${lista.length}${extra}`, '#1d4ed8', '#eff6ff');
+                let seq = 0;
+                for (let i = det.length - 1; i > 0; i--) { if (Number(det[i - 1].pos) > Number(det[i].pos)) seq++; else break; }
+                if (seq >= 2) html += chip(`🔥 ${seq} torneios subindo`, '#c2410c', '#fff7ed');
+            }
+            if (eu) {
+                const to = Number(eu.titulosOuro) || 0, tp = Number(eu.titulosPrata) || 0, tt = Number(eu.titulos) || 0, vi = Number(eu.vices) || 0;
+                let camp = '';
+                if (to > 0) camp = '🏆 Melhor campanha: Campeão da Ouro' + (to > 1 ? ` (×${to})` : '');
+                else if (tp > 0) camp = '🏆 Melhor campanha: Campeão da Prata' + (tp > 1 ? ` (×${tp})` : '');
+                else if (tt > 0) camp = '🏆 Melhor campanha: Campeão' + (tt > 1 ? ` (×${tt})` : '');
+                else if (vi > 0) camp = '🥈 Melhor campanha: Vice-campeão' + (vi > 1 ? ` (×${vi})` : '');
+                if (camp) html += chip(camp, '#a16207', '#fefce8');
+            }
+            box.innerHTML = html;
+        }
+
         function calcularBadgesJogador(nome, vitorias, jogos, torneios, titulos) {
             let badges = '';
             let aproveitamento = jogos > 0 ? (vitorias / jogos) * 100 : 0;
@@ -5103,7 +5142,18 @@ tipoFiltroRanking.addEventListener('change', () => {
                 badges += `<span onclick="mostrarExplicacaoMedalha('⚓ Âncora', 'Concedido com muito bom humor aos atletas que já estacionaram e perderam mais de 5 vezes logo na primeira fase de mata-mata (oitavas). Difícil passar daí!')" style="background: #eff6ff; color: #1e40af; font-size: 0.75rem; font-weight: 700; padding: 6px 10px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); cursor: pointer;" title="Clique para ver a explicação">⚓ Âncora</span>`;
             }
 
-            return badges !== '' ? `<div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px;">${badges}</div>` : '';
+            // v93: próximas conquistas (medalhas de prestígio ainda não ganhas, com progresso)
+            const prataTit = Math.max(titulosPrataCount, (dadosAtleta && Number(dadosAtleta.titulosPrata)) || 0);
+            const metas = [
+                { n: '🔥 Intocável', ok: aproveitamento >= 80 && jogos >= 10, r: Math.min(1, jogos / 10) * Math.min(1, aproveitamento / 80), t: jogos < 10 ? `${jogos}/10 jogos` : `${Math.round(aproveitamento)}% de 80%`, d: 'Aproveitamento de 80% ou mais, com pelo menos 10 jogos disputados.' },
+                { n: '🛡️ Veterano', ok: torneios >= 10, r: torneios / 10, t: `${torneios}/10 torneios`, d: 'Participar de 10 ou mais torneios oficiais na plataforma.' },
+                { n: '👑 Rei da Ouro', ok: titulosOuroReais >= 3, r: titulosOuroReais / 3, t: `${titulosOuroReais}/3 títulos`, d: 'Ser campeão da Chave Ouro 3 ou mais vezes.' },
+                { n: '👑 Rei da Prata', ok: prataTit >= 3, r: prataTit / 3, t: `${prataTit}/3 títulos`, d: 'Ser campeão da Chave Prata 3 ou mais vezes.' },
+                { n: '🧊 Rei do Tie-Break', ok: tieBreaksVencidos >= 3 && tieBreaksVencidos >= tieBreaksPerdidos, r: tieBreaksVencidos / 3, t: `${tieBreaksVencidos}/3 vitórias no detalhe`, d: 'Vencer 3 ou mais partidas decididas no detalhe (tie-break), sem perder mais do que ganha.' },
+                { n: '🏎️ Atropelador', ok: aplicouPneus >= 4, r: aplicouPneus / 4, t: `${aplicouPneus}/4 pneus`, d: 'Aplicar 4 ou mais placares de 6x0 nos adversários.' }
+            ].filter(m => !m.ok && m.r > 0 && m.r < 1).sort((a, b) => b.r - a.r).slice(0, 3);
+            const proximas = metas.length ? `<div style="margin: -8px 0 18px; text-align:center;"><div style="font-size:.72rem;font-weight:800;color:var(--gray);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">🎯 Próximas conquistas</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">${metas.map(m => `<span onclick="mostrarExplicacaoMedalha('${jsArg(m.n)}', '${jsArg(m.d)}')" style="cursor:pointer;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:6px 10px;font-size:.72rem;font-weight:700;color:#475569;min-width:110px;"><div>${m.n}</div><div style="height:5px;background:#e2e8f0;border-radius:3px;margin:4px 0 3px;overflow:hidden;"><div style="height:100%;width:${Math.round(m.r * 100)}%;background:#f26522;"></div></div><div style="font-weight:600;color:#64748b;">${esc(m.t)}</div></span>`).join('')}</div></div>` : '';
+            return (badges !== '' ? `<div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px;">${badges}</div>` : '') + proximas;
         }
 
 
@@ -5222,12 +5272,14 @@ tipoFiltroRanking.addEventListener('change', () => {
             
             let containerHist = document.getElementById('perfilUltimosTorneios');
             const detHist = historicoTorneiosExterno || (playerDados ? playerDados.historicoTorneios : null);
+            try { renderizarPosicaoCampanha(nome, detHist); } catch (err) { console.log('Posição indisponível:', err); }
             renderizarFormaRecente(containerHist, historico.slice(-3), Array.isArray(detHist) ? detHist.slice(-3) : detHist);
             try { renderizarEvolucao(document.getElementById('perfilEvolucao'), historico, detHist); } catch (err) { console.log('Gráfico de evolução indisponível:', err); }
             completarNomesFormaRecente(nome, historico, detHist).then(det2 => {
                 if (det2 === detHist || tokPerfil !== window._perfilTok) return;
                 renderizarFormaRecente(containerHist, historico.slice(-3), Array.isArray(det2) ? det2.slice(-3) : det2);
                 renderizarEvolucao(document.getElementById('perfilEvolucao'), historico, det2);
+                try { renderizarPosicaoCampanha(nome, det2); } catch (err) {}
             }).catch(e => console.log('Nomes dos torneios indisponíveis:', e));
 
         // Limpa a busca anterior do H2H
