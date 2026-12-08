@@ -633,6 +633,7 @@
                 <div style="background: var(--white); padding: 12px 5px; border-radius: 8px; border-bottom: 3px solid #f59e0b; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
                     <div style="font-size: 1.6rem; font-weight: 700; color: #f59e0b;" id="perfilTitulos">0</div>
                     <div style="font-size: 0.7rem; color: var(--gray); text-transform: uppercase; font-weight: 600; margin-top: 3px;">Títulos 🥇</div>
+                    <div id="perfilTitulosDet" style="font-size: 0.68rem; font-weight: 700; margin-top: 3px; line-height: 1.3;"></div>
                 </div>
                 <div style="background: var(--white); padding: 12px 5px; border-radius: 8px; border-bottom: 3px solid #8b5cf6; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
                     <div style="font-size: 1.6rem; font-weight: 700; color: #8b5cf6;" id="perfilAproveitamento">0%</div>
@@ -1190,7 +1191,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v90 🔄
+    v91 🔄
 </div>
     </footer>
 
@@ -1776,7 +1777,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v90";
+        const APP_VERSION = "v91";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -5175,7 +5176,16 @@ tipoFiltroRanking.addEventListener('change', () => {
               const av = document.getElementById('perfilAvatar'); av.dataset.nome = nome;
               av.innerHTML = `<span class="av-btn" role="button" tabindex="0" title="Foto do jogador">${window.avatarHTML(nome, pj && pj.foto, 88, it && it.nome === nome ? it.pos : 0)}<i class="av-cam">📷</i></span>`; }
             document.getElementById('perfilNome').textContent = nome; document.getElementById('perfilPontos').textContent = pontos; document.getElementById('perfilTorneios').textContent = torneios;
-            document.getElementById('perfilTitulos').textContent = titulos; document.getElementById('perfilVitorias').textContent = vitorias; document.getElementById('perfilDerrotas').textContent = derrotas; document.getElementById('perfilAproveitamento').textContent = aproveitamento + '%';
+            document.getElementById('perfilTitulos').textContent = titulos;
+            { // v91: títulos por chave (Ouro / Prata) — só aparece quando há o detalhe nos dados
+              const _pjT = window.buscarJogadorRanking(nome); const _det = document.getElementById('perfilTitulosDet');
+              if (_det) {
+                  const _o = _pjT && _pjT.titulosOuro, _p = _pjT && _pjT.titulosPrata;
+                  if (titulos > 0 && (_o != null || _p != null)) {
+                      _det.innerHTML = `<span style="color:#d97706;">🥇 ${_o || 0} Ouro</span><br><span style="color:#64748b;">🥈 ${_p || 0} Prata</span>`;
+                  } else { _det.innerHTML = ''; }
+              } }
+            document.getElementById('perfilVitorias').textContent = vitorias; document.getElementById('perfilDerrotas').textContent = derrotas; document.getElementById('perfilAproveitamento').textContent = aproveitamento + '%';
 
             // Injeção Dinâmica das Medalhas
             let containerBadges = document.getElementById('perfilBadgesContainer');
