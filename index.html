@@ -1086,6 +1086,7 @@
                         <button id="btnTelao" type="button" role="menuitem" onclick="abrirTelao()" class="acao-item" title="Abre a tela para TV/Chromecast"><span class="ai">📺</span><span>Modo Telão</span></button>
                         <button id="btnDivulgar" type="button" role="menuitem" onclick="abrirDivulgar()" class="acao-item" title="Mensagem pronta com o link do campeonato para os grupos"><span class="ai">📣</span><span>Divulgar (WhatsApp)</span></button>
                         <button id="btnLinkTelao" type="button" role="menuitem" onclick="copiarLinkTelao()" class="acao-item" title="Copia o link para abrir na TV"><span class="ai">🔗</span><span>Link do Telão</span></button>
+                        <button id="btnReconstruirTorneioMenu" type="button" role="menuitem" onclick="reconstruirTorneio()" class="acao-item hidden" title="Refaz grupos e chaves a partir dos jogos que sobraram no banco"><span class="ai">🛠️</span><span>Reconstruir grupos e chaves (pelos jogos)</span></button>
                         <button id="btnCancelarSorteioMenu" type="button" role="menuitem" onclick="cancelarSorteio()" class="acao-item perigo hidden" title="Apaga grupos, chaves e placares e volta para a lista de inscritos"><span class="ai">↩️</span><span>Cancelar sorteio e voltar às inscrições</span></button>
                         <button id="btnDistribuirQuadras" type="button" role="menuitem" onclick="distribuirQuadras()" class="acao-item hidden" title="Atribui quadras em sequência aos jogos que ainda não têm"><span class="ai">📍</span><span>Distribuir quadras</span></button>
                         <button id="btnExportarExcel" type="button" role="menuitem" onclick="exportarTorneioPDF()" class="acao-item hidden"><span class="ai">📄</span><span>Baixar PDF do Torneio</span></button>
@@ -1202,7 +1203,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v96 🔄
+    v97 🔄
 </div>
     </footer>
 
@@ -1788,7 +1789,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v96";
+        const APP_VERSION = "v97";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -3325,6 +3326,112 @@ window.jogosSalvos = novosJogosSalvos;
         window.atualizarBotaoCancelarSorteio = function() {
             const pode = !!(isLogged && torneioAbertoData && torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0 && torneioAbertoData.status !== 'encerrado');
             const el = document.getElementById('btnCancelarSorteioMenu'); if (el) el.classList.toggle('hidden', !pode);
+            const semSorteio = !!(isLogged && torneioAbertoData && !(torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0));
+            const el2 = document.getElementById('btnReconstruirTorneioMenu'); if (el2) el2.classList.toggle('hidden', !semSorteio);
+        };
+
+        // v97: reconstrói sorteados / chaves Ouro e Prata / campeões a partir dos jogos que sobraram no banco
+        function calcularReconstrucaoTorneio(formato, jogos, inscritos) {
+            const avisos = [], resumo = [];
+            formato = String(formato || '');
+            const isS4 = formato.includes('Super 4'), isGr = isS4 || formato.includes('Grupos');
+            const norm = (x) => String(x || '').replace(/\s+/g, '');
+            const nomesDe = (t) => String(t || '').split('&').map(n => n.trim()).filter(Boolean);
+            const mmO = [], mmP = [], gj = [];
+            (jogos || []).forEach(j => {
+                let m;
+                if ((m = /^MM_Prata_(\d+)_/.exec(j.id))) mmP.push({ r: +m[1], j });
+                else if ((m = /^MM_(\d+)_/.exec(j.id))) mmO.push({ r: +m[1], j });
+                else if (j.timeA && j.timeB && String(j.id).includes('_vs_')) gj.push(j);
+            });
+            const inscDe = (j1, j2) => {
+                const lista = inscritos || [];
+                let f = lista.find(i => i.jogador1 === j1 && (j2 ? i.jogador2 === j2 : !i.jogador2)) || lista.find(i => i.jogador1 === j1);
+                return f ? Object.assign({}, f) : { jogador1: j1, jogador2: j2 || '', nivelSeed: 0 };
+            };
+            function chave(lista, rotulo) {
+                const docs = lista.filter(x => x.j.timeA && x.j.timeB);
+                if (!docs.length) return { fases: [], campeao: null };
+                const porRodada = {}; docs.forEach(x => (porRodada[x.r] = porRodada[x.r] || []).push(x.j));
+                const top = Math.max(...Object.keys(porRodada).map(Number));
+                if (porRodada[top].length !== 1) { avisos.push(`Chave ${rotulo}: a final não foi encontrada (a última rodada tem ${porRodada[top].length} jogos). Chave não reconstruída.`); return { fases: [], campeao: null }; }
+                const f = porRodada[top][0]; const fases = new Array(top + 1); let usados = 1;
+                fases[top] = { jogos: [{ timeA: f.timeA, timeB: f.timeB }] };
+                for (let r = top - 1; r >= 0; r--) {
+                    const jogosR = []; const lr = porRodada[r] || [];
+                    fases[r + 1].jogos.forEach(pj => [pj.timeA, pj.timeB].forEach(t => {
+                        const d = lr.find(x => x.vencedor === t);
+                        if (d) { jogosR.push({ timeA: d.timeA, timeB: d.timeB }); usados++; } else jogosR.push({ timeA: t, timeB: 'BYE (Avança)' });
+                    }));
+                    fases[r] = { jogos: jogosR };
+                }
+                if (usados < docs.length) avisos.push(`Chave ${rotulo}: ${docs.length - usados} jogo(s) não se encaixaram e foram ignorados.`);
+                resumo.push(`Chave ${rotulo}: ${top + 1} rodada(s), final: ${f.timeA} x ${f.timeB}${f.vencedor ? ' (campeão: ' + f.vencedor + ')' : ''}`);
+                return { fases, campeao: f.vencedor || null };
+            }
+            const ouro = chave(mmO, 'Ouro'), prata = chave(mmP, 'Prata');
+            let sorteados = [];
+            if (isGr && gj.length) {
+                const unid = (j) => isS4 ? [...nomesDe(j.timeA), ...nomesDe(j.timeB)] : [String(j.timeA).trim(), String(j.timeB).trim()];
+                const pai = {}; const find = (x) => pai[x] === x ? x : (pai[x] = find(pai[x]));
+                gj.forEach(j => { const u = unid(j); u.forEach(n => { if (!(n in pai)) pai[n] = n; }); for (let i = 1; i < u.length; i++) { const a = find(u[0]), b = find(u[i]); if (a !== b) pai[a] = b; } });
+                const comps = {}; Object.keys(pai).forEach(n => (comps[find(n)] = comps[find(n)] || []).push(n));
+                let grupos = Object.values(comps), ok = true;
+                const idsPorNome = {}; gj.forEach(j => { const n = unid(j)[0]; (idsPorNome[n] = idsPorNome[n] || []).push(j); });
+                if (isS4) {
+                    const perms = (a) => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
+                    const idsDe = (p) => {
+                        let pares = []; if (p.length === 5) { for (let k = 0; k < 5; k++) pares.push([[(k + 1) % 5, (k + 4) % 5], [(k + 2) % 5, (k + 3) % 5]]); } else pares = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
+                        return pares.map(([A, B]) => norm(`${p[A[0]]} & ${p[A[1]]}`) + '_vs_' + norm(`${p[B[0]]} & ${p[B[1]]}`));
+                    };
+                    grupos = grupos.map(g => {
+                        if (g.length !== 4 && g.length !== 5) { ok = false; avisos.push(`Um grupo ficou com ${g.length} jogadores (${g.join(', ')}); esperado 4 ou 5.`); return g; }
+                        const idsG = new Set(); gj.forEach(j => { if (g.includes(nomesDe(j.timeA)[0])) idsG.add(j.id); });
+                        let melhor = null, melhorPts = -1;
+                        perms(g.slice().sort((a, b) => a.localeCompare(b, 'pt-BR'))).forEach(pm => { const pts = idsDe(pm).filter(id => idsG.has(id)).length; if (pts > melhorPts) { melhorPts = pts; melhor = pm; } });
+                        return melhor;
+                    });
+                } else {
+                    grupos = grupos.map(g => { const cont = {}; g.forEach(n => cont[n] = 0); gj.forEach(j => { const a = String(j.timeA).trim(); if (a in cont) cont[a]++; }); return g.slice().sort((a, b) => (cont[b] - cont[a]) || a.localeCompare(b, 'pt-BR')); });
+                }
+                const n = grupos.reduce((t, g) => t + g.length, 0);
+                const G = isS4 ? Math.max(1, Math.floor(n / 4)) : (n >= 6 ? Math.floor(n / 3) : 1);
+                if (ok && grupos.length !== G) { ok = false; avisos.push(`Número de grupos inconsistente: encontrei ${grupos.length}, mas com ${n} inscritos o app esperaria ${G}. Grupos não reconstruídos.`); }
+                if (ok) {
+                    const tam = grupos.map(g => g.length); if (Math.max(...tam) - Math.min(...tam) > 1) { ok = false; avisos.push('Tamanhos de grupo muito diferentes; grupos não reconstruídos.'); }
+                }
+                if (ok) {
+                    grupos.sort((a, b) => (b.length - a.length) || String(a[0]).localeCompare(String(b[0]), 'pt-BR'));
+                    const maxL = Math.max(...grupos.map(g => g.length));
+                    for (let r = 0; r < maxL; r++) for (let g = 0; g < G; g++) if (grupos[g][r] !== undefined) { const nome = grupos[g][r]; if (isS4) sorteados.push(inscDe(nome, '')); else { const pr = nomesDe(nome); sorteados.push(inscDe(pr[0], pr[1] || '')); } }
+                    resumo.push(`${n} ${isS4 ? 'jogadores' : 'inscritos'} em ${G} grupos (${grupos.map(g => g.length).join(', ')})`);
+                }
+            } else if (!isGr && ouro.fases.length) {
+                const vistos = new Set();
+                (ouro.fases[0].jogos || []).forEach(j => [j.timeA, j.timeB].forEach(t => { if (!t || /BYE|Aguardando/.test(t) || vistos.has(t)) return; vistos.add(t); const pr = nomesDe(t); sorteados.push(inscDe(pr[0], pr[1] || '')); }));
+                resumo.push(`${sorteados.length} inscritos na 1ª rodada`);
+            }
+            return { sorteados, fasesMataMata: ouro.fases, fasesPrata: prata.fases, campeaoOuro: ouro.campeao, campeaoPrata: prata.campeao, avisos, resumo };
+        }
+        window.calcularReconstrucaoTorneio = calcularReconstrucaoTorneio;
+        window.reconstruirTorneio = async function() {
+            if (!isLogged || !torneioAbertoId || !torneioAbertoData) return;
+            if (torneioAbertoData.sorteados && torneioAbertoData.sorteados.length > 0) { alert('Este torneio já tem sorteio. Use "Cancelar sorteio" se quiser refazer.'); return; }
+            let jogosDocs = [], inscDocs = [];
+            try {
+                jogosDocs = (await getDocs(collection(db, "campeonatos", torneioAbertoId, "jogos"))).docs.map(d => Object.assign({ id: d.id }, d.data()));
+                inscDocs = (await getDocs(collection(db, "campeonatos", torneioAbertoId, "inscritos"))).docs.map(d => d.data());
+            } catch (e) { alert('Não consegui ler os jogos: ' + e.message); return; }
+            const r = calcularReconstrucaoTorneio(torneioAbertoData.formato || formatoAberto, jogosDocs, inscDocs);
+            if (!r.sorteados.length && !r.fasesMataMata.length && !r.fasesPrata.length) { alert('Não encontrei jogos suficientes para reconstruir este torneio (' + jogosDocs.length + ' documento(s) de jogo).' + (r.avisos.length ? '\n\n' + r.avisos.join('\n') : '')); return; }
+            const msg = 'Reconstrução a partir de ' + jogosDocs.length + ' jogo(s):\n\n• ' + r.resumo.join('\n• ') + (r.avisos.length ? '\n\n⚠️ ' + r.avisos.join('\n⚠️ ') : '') + '\n\nA numeração dos grupos pode ficar diferente da original. Os placares, pontos e ranking NÃO são alterados. Gravar?';
+            if (!await confirmar(msg, { ok: 'Gravar' })) return;
+            const payload = { sorteados: r.sorteados, fasesMataMata: r.fasesMataMata, fasesPrata: r.fasesPrata };
+            if (r.campeaoOuro) payload.campeaoOuro = r.campeaoOuro; if (r.campeaoPrata) payload.campeaoPrata = r.campeaoPrata;
+            try { await updateDoc(doc(db, "campeonatos", torneioAbertoId), payload); } catch (e) { alert('Erro ao gravar: ' + e.message); return; }
+            Object.assign(torneioAbertoData, payload);
+            abrirPainelTorneio(torneioAbertoId, torneioAbertoData);
+            if (window.toast) window.toast('Torneio reconstruído a partir dos jogos.', 'ok');
         };
         window.cancelarSorteio = async function() {
             if (!isLogged || !torneioAbertoId || !torneioAbertoData) return;
