@@ -1193,7 +1193,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v94 🔄
+    v95 🔄
 </div>
     </footer>
 
@@ -1779,7 +1779,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v94";
+        const APP_VERSION = "v95";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -5037,6 +5037,9 @@ tipoFiltroRanking.addEventListener('change', () => {
                     if (delta > 0) extra = ` <span style="color:#16a34a;">▲${delta}</span>`; else if (delta < 0) extra = ` <span style="color:#dc2626;">▼${-delta}</span>`; else extra = ' <span style="color:#6b7280;">＝</span>';
                 }
                 html += chip(`🏅 ${pos}º de ${lista.length}${extra}`, '#1d4ed8', '#eff6ff');
+                // se o texto pequeno "Jogador X de N" (navegação) diz o mesmo que esta faixa, remove-o para não repetir
+                const _navEl = document.getElementById('perfilPosicaoNav');
+                if (_navEl && _navEl.textContent === `Jogador ${pos} de ${lista.length}`) _navEl.textContent = '';
                 let seq = 0;
                 for (let i = det.length - 1; i > 0; i--) { if (Number(det[i - 1].pos) > Number(det[i].pos)) seq++; else break; }
                 if (seq >= 2) html += chip(`🔥 ${seq} torneios subindo`, '#c2410c', '#fff7ed');
