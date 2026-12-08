@@ -668,6 +668,15 @@
     </div>
 
     <!-- 1º POP-UP: Histórico Recente -->
+    <div id="modalJogosRelacao" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1200; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.45); padding: 12px; box-sizing: border-box;" onclick="if(event.target===this)this.classList.add('hidden')">
+        <div style="background: var(--card-bg, #fff); border-radius: 16px; padding: 18px 16px; width: 100%; max-width: 460px; max-height: calc(100dvh - 24px); overflow-y: auto; box-sizing: border-box;">
+            <h3 id="jogosRelacaoTitulo" style="margin: 0 0 4px; font-size: 1rem;"></h3>
+            <p id="jogosRelacaoSub" style="margin: 0 0 10px; font-size: .75rem; color: var(--gray);"></p>
+            <div id="jogosRelacaoLista"></div>
+            <button type="button" onclick="document.getElementById('modalJogosRelacao').classList.add('hidden')" class="btn btn-outline" style="width: 100%; margin-top: 10px;">Fechar</button>
+        </div>
+    </div>
+
     <div id="modalHistorico" class="hidden" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1050; display: flex; justify-content: center; align-items: center; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(3px);">
         <div style="background: var(--white); padding: 2rem; border-radius: 16px; width: 90%; max-width: 420px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.15); position: relative;">
             <button type="button" onclick="document.getElementById('modalHistorico').classList.add('hidden')" style="position: absolute; top: 15px; right: 20px; background: transparent; border: none; font-size: 1.8rem; cursor: pointer; color: var(--gray);">&times;</button>
@@ -1193,7 +1202,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v95 🔄
+    v96 🔄
 </div>
     </footer>
 
@@ -1722,7 +1731,7 @@
         const HIST_LOTE = 1500;
         const histDoc = (n) => doc(db, "sistema", "historicoJogos_" + n);
         const compactarJogo = (j, t) => ({ t: t, a: j.timeA || '', b: j.timeB || '', v: j.vencedor || '', pa: Array.isArray(j.placarA) ? j.placarA : [], pb: Array.isArray(j.placarB) ? j.placarB : [], f: j.fase || '' });
-        const expandirJogo = (c) => ({ timeA: c.a, timeB: c.b, vencedor: c.v, placarA: c.pa, placarB: c.pb, fase: c.f });
+        const expandirJogo = (c) => ({ timeA: c.a, timeB: c.b, vencedor: c.v, placarA: c.pa, placarB: c.pb, fase: c.f, t: c.t || '' });
         async function lerHistoricoCompacto() {
             try {
                 const s0 = await getDoc(histDoc(0));
@@ -1758,7 +1767,7 @@
                 // Resumo ainda não existe: lê tudo uma única vez (modo antigo) e, se for organizador, grava o resumo
                 const snap = await getDocs(collectionGroup(db, "jogos"));
                 const completos = [], compactos = [];
-                snap.forEach(d => { const j = d.data(); completos.push(j); if (j.vencedor) { const pai = d.ref.parent.parent; compactos.push(compactarJogo(j, pai ? pai.id : '')); } });
+                snap.forEach(d => { const j = d.data(); const pai = d.ref.parent.parent; completos.push(Object.assign({}, j, { t: pai ? pai.id : '' })); if (j.vencedor) { compactos.push(compactarJogo(j, pai ? pai.id : '')); } });
                 window.h2hJogosCache = completos;
                 if (isLogged) {
                     gravarHistoricoCompacto(compactos).then(() => toast('Histórico de jogos otimizado: medalhas e H2H agora leem bem menos do banco.', 'ok'))
@@ -1779,7 +1788,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v95";
+        const APP_VERSION = "v96";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -5006,14 +5015,37 @@ tipoFiltroRanking.addEventListener('change', () => {
         function renderizarRelacoes(nome) {
             const box = document.getElementById('perfilRelacoes'); if (!box) return;
             const r = calcularRelacoesJogador(nome); const e = window.esc;
-            const linha = (ic, rot, n, det) => `<div style="display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:.8rem;"><span style="width:20px;text-align:center;">${ic}</span><span style="color:var(--gray);font-weight:600;min-width:96px;">${rot}</span><span style="font-weight:800;color:var(--dark);flex:1;word-break:break-word;">${e(n)}</span><span style="color:var(--gray);font-size:.72rem;white-space:nowrap;">${det}</span></div>`;
+            const linha = (ic, rot, n, det, tipo) => `<div onclick="abrirJogosRelacao('${tipo}', '${jsArg(nome)}', '${jsArg(n)}')" title="Toque para ver os jogos" style="cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:.8rem;"><span style="width:20px;text-align:center;">${ic}</span><span style="color:var(--gray);font-weight:600;min-width:96px;">${rot}</span><span style="font-weight:800;color:var(--dark);flex:1;word-break:break-word;">${e(n)}</span><span style="color:var(--gray);font-size:.72rem;white-space:nowrap;">${det}</span></div>`;
             let h = '';
-            if (r.parceiro) h += linha('🤝', 'Melhor parceria', r.parceiro.n, `${r.parceiro.v}V em ${r.parceiro.j} (${Math.round(r.parceiro.v / r.parceiro.j * 100)}%)`);
-            if (r.rival) h += linha('⚔️', 'Rival', r.rival.n, `${r.rival.j} jogos · ${r.rival.v}V–${r.rival.j - r.rival.v}D`);
-            if (r.fregues) h += linha('😎', 'Freguês', r.fregues.n, `${r.fregues.v}V–${r.fregues.j - r.fregues.v}D`);
-            if (r.carrasco) h += linha('😰', 'Carrasco', r.carrasco.n, `${r.carrasco.v}V–${r.carrasco.j - r.carrasco.v}D`);
+            if (r.parceiro) h += linha('🤝', 'Melhor parceria', r.parceiro.n, `${r.parceiro.v}V em ${r.parceiro.j} (${Math.round(r.parceiro.v / r.parceiro.j * 100)}%) ›`, 'parceiro');
+            if (r.rival) h += linha('⚔️', 'Rival', r.rival.n, `${r.rival.j} jogos · ${r.rival.v}V–${r.rival.j - r.rival.v}D ›`, 'adversario');
+            if (r.fregues) h += linha('😎', 'Freguês', r.fregues.n, `${r.fregues.v}V–${r.fregues.j - r.fregues.v}D ›`, 'adversario');
+            if (r.carrasco) h += linha('😰', 'Carrasco', r.carrasco.n, `${r.carrasco.v}V–${r.carrasco.j - r.carrasco.v}D ›`, 'adversario');
             box.innerHTML = h; box.classList.toggle('hidden', !h);
         }
+
+        // v96: auditoria — mostra os jogos que sustentam parceiro/rival/freguês/carrasco (com o torneio de cada um)
+        window.abrirJogosRelacao = async function(tipo, nome, outro) {
+            const modal = document.getElementById('modalJogosRelacao'), lista = document.getElementById('jogosRelacaoLista'), e = window.esc;
+            document.getElementById('jogosRelacaoTitulo').textContent = (tipo === 'parceiro' ? '🤝 ' : '⚔️ ') + nome + (tipo === 'parceiro' ? ' com ' : ' x ') + outro;
+            document.getElementById('jogosRelacaoSub').textContent = 'Carregando...'; lista.innerHTML = ''; modal.classList.remove('hidden');
+            let mapa = {};
+            try { mapa = await carregarMapaTorneiosRecentes(); } catch (err) {}
+            const nomesT = (j) => { const t = j.t; if (!t) return '⚠️ torneio desconhecido'; const c = mapa[t]; return c ? (c.nome || t) : `⚠️ torneio não encontrado (${String(t).slice(0, 6)}…)`; };
+            const linhas = [];
+            (window.h2hJogosCache || []).forEach(j => {
+                if (!j || !j.vencedor) return;
+                const A = (j.timeA || '').split('&').map(n => n.trim()).filter(Boolean), B = (j.timeB || '').split('&').map(n => n.trim()).filter(Boolean);
+                const noA = A.includes(nome), noB = B.includes(nome); if (!noA && !noB) return;
+                const meu = noA ? A : B, deles = noA ? B : A;
+                if (tipo === 'parceiro' ? !meu.includes(outro) : !deles.includes(outro)) return;
+                const venci = j.vencedor.split('&').map(n => n.trim()).includes(nome);
+                const pa = (j.placarA || []).join('/'), pb = (j.placarB || []).join('/');
+                linhas.push({ ok: venci, t: nomesT(j), html: `<div style="padding:8px 10px;margin-bottom:6px;border-radius:8px;border-left:4px solid ${venci ? '#16a34a' : '#dc2626'};background:#f9fafb;font-size:.78rem;"><div style="font-weight:800;">${venci ? '✅ Vitória' : '❌ Derrota'} <span style="font-weight:600;color:var(--gray);">· ${e(nomesT(j))}${j.fase ? ' · ' + e(j.fase) : ''}</span></div><div style="margin-top:2px;">${e(j.timeA)} <b>${e(pa)}</b> × <b>${e(pb)}</b> ${e(j.timeB)}</div></div>` });
+            });
+            document.getElementById('jogosRelacaoSub').textContent = linhas.length + ' jogo(s) encontrado(s) no histórico. Se algum torneio aparecer como "não encontrado", ele foi apagado mas os jogos continuam no banco.';
+            lista.innerHTML = linhas.length ? linhas.map(l => l.html).join('') : '<p style="color:var(--gray);font-size:.85rem;">Nenhum jogo encontrado.</p>';
+        };
 
         // v93: posição no ranking (+ variação no último torneio, sequência subindo) e melhor campanha
         function renderizarPosicaoCampanha(nome, detHist) {
