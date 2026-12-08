@@ -650,6 +650,7 @@
                 </div>
             </div>
 
+            <div id="perfilRelacoes" class="hidden" style="text-align:left; background:#f9fafb; border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:16px;"></div>
             <!-- BOTÕES DE AÇÃO (H2H E HISTÓRICO) -->
             <div class="perfil-acoes" style="display: flex; gap: 10px; margin-bottom: 20px;">
                 <button onclick="abrirModalHistorico()" class="btn btn-outline" style="flex: 1; display: flex; flex-direction: column; align-items: center; padding: 12px 10px; gap: 8px; border-color: var(--border);">
@@ -1192,7 +1193,7 @@
     </div>
     <!-- Versão Clicável para Atualizar -->
 <div id="appVersionBadge" onclick="verificarAtualizacaoApp()" style="position: fixed; bottom: 12px; right: 12px; background: rgba(31, 41, 55, 0.85); backdrop-filter: blur(4px); color: #9ca3af; padding: 5px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: 500; z-index: 1000; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 10px rgba(0,0,0,0.1);" title="Toque para verificar atualizações">
-    v93 🔄
+    v95 🔄
 </div>
     </footer>
 
@@ -1778,7 +1779,7 @@
             } catch (e) { console.log("Não foi possível atualizar o resumo do histórico:", e); window.h2hJogosCache = null; }
         }
 
-        const APP_VERSION = "v93";
+        const APP_VERSION = "v95";
         let isLogged = false;
         let torneioAbertoId = null; 
         let torneioAbertoData = null; 
@@ -4982,6 +4983,38 @@ tipoFiltroRanking.addEventListener('change', () => {
         };
 
         // --- SISTEMA DE MEDALHAS E CONQUISTAS ATUALIZADO ---
+        // v94: parceiro mais vitorioso e rivais (a partir dos jogos já carregados em h2hJogosCache)
+        function calcularRelacoesJogador(nome) {
+            const parc = {}, adv = {};
+            (window.h2hJogosCache || []).forEach(j => {
+                if (!j || !j.vencedor) return;
+                const A = (j.timeA || '').split('&').map(n => n.trim()).filter(Boolean), B = (j.timeB || '').split('&').map(n => n.trim()).filter(Boolean);
+                const noA = A.includes(nome), noB = B.includes(nome);
+                if (!noA && !noB) return;
+                const meu = noA ? A : B, deles = noA ? B : A;
+                const venci = j.vencedor.split('&').map(n => n.trim()).includes(nome);
+                meu.filter(n => n !== nome).forEach(n => { const o = parc[n] = parc[n] || { n, j: 0, v: 0 }; o.j++; if (venci) o.v++; });
+                deles.forEach(n => { const o = adv[n] = adv[n] || { n, j: 0, v: 0 }; o.j++; if (venci) o.v++; });
+            });
+            const lp = Object.values(parc).filter(o => o.j >= 2 && o.v > 0).sort((a, b) => (b.v / b.j - a.v / a.j) || (b.j - a.j) || a.n.localeCompare(b.n, 'pt-BR'));
+            const la = Object.values(adv);
+            const rival = la.filter(o => o.j >= 2).sort((a, b) => (b.j - a.j) || a.n.localeCompare(b.n, 'pt-BR'))[0] || null;
+            const fregues = la.filter(o => o.j >= 2 && o.v > o.j - o.v).sort((a, b) => ((b.v - (b.j - b.v)) - (a.v - (a.j - a.v))) || (b.j - a.j) || a.n.localeCompare(b.n, 'pt-BR'))[0] || null;
+            const carrasco = la.filter(o => o.j >= 2 && (o.j - o.v) > o.v).sort((a, b) => (((b.j - b.v) - b.v) - ((a.j - a.v) - a.v)) || (b.j - a.j) || a.n.localeCompare(b.n, 'pt-BR'))[0] || null;
+            return { parceiro: lp[0] || null, rival, fregues, carrasco };
+        }
+        function renderizarRelacoes(nome) {
+            const box = document.getElementById('perfilRelacoes'); if (!box) return;
+            const r = calcularRelacoesJogador(nome); const e = window.esc;
+            const linha = (ic, rot, n, det) => `<div style="display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:.8rem;"><span style="width:20px;text-align:center;">${ic}</span><span style="color:var(--gray);font-weight:600;min-width:96px;">${rot}</span><span style="font-weight:800;color:var(--dark);flex:1;word-break:break-word;">${e(n)}</span><span style="color:var(--gray);font-size:.72rem;white-space:nowrap;">${det}</span></div>`;
+            let h = '';
+            if (r.parceiro) h += linha('🤝', 'Melhor parceria', r.parceiro.n, `${r.parceiro.v}V em ${r.parceiro.j} (${Math.round(r.parceiro.v / r.parceiro.j * 100)}%)`);
+            if (r.rival) h += linha('⚔️', 'Rival', r.rival.n, `${r.rival.j} jogos · ${r.rival.v}V–${r.rival.j - r.rival.v}D`);
+            if (r.fregues) h += linha('😎', 'Freguês', r.fregues.n, `${r.fregues.v}V–${r.fregues.j - r.fregues.v}D`);
+            if (r.carrasco) h += linha('😰', 'Carrasco', r.carrasco.n, `${r.carrasco.v}V–${r.carrasco.j - r.carrasco.v}D`);
+            box.innerHTML = h; box.classList.toggle('hidden', !h);
+        }
+
         // v93: posição no ranking (+ variação no último torneio, sequência subindo) e melhor campanha
         function renderizarPosicaoCampanha(nome, detHist) {
             const box = document.getElementById('perfilPosicao'); if (!box) return;
@@ -5004,6 +5037,9 @@ tipoFiltroRanking.addEventListener('change', () => {
                     if (delta > 0) extra = ` <span style="color:#16a34a;">▲${delta}</span>`; else if (delta < 0) extra = ` <span style="color:#dc2626;">▼${-delta}</span>`; else extra = ' <span style="color:#6b7280;">＝</span>';
                 }
                 html += chip(`🏅 ${pos}º de ${lista.length}${extra}`, '#1d4ed8', '#eff6ff');
+                // se o texto pequeno "Jogador X de N" (navegação) diz o mesmo que esta faixa, remove-o para não repetir
+                const _navEl = document.getElementById('perfilPosicaoNav');
+                if (_navEl && _navEl.textContent === `Jogador ${pos} de ${lista.length}`) _navEl.textContent = '';
                 let seq = 0;
                 for (let i = det.length - 1; i > 0; i--) { if (Number(det[i - 1].pos) > Number(det[i].pos)) seq++; else break; }
                 if (seq >= 2) html += chip(`🔥 ${seq} torneios subindo`, '#c2410c', '#fff7ed');
@@ -5248,6 +5284,7 @@ tipoFiltroRanking.addEventListener('change', () => {
             
             // 1. Mensagem temporária enquanto processa os placares
             containerBadges.innerHTML = '<div style="text-align: center; color: var(--gray); font-size: 0.85rem; padding: 10px;">A calcular medalhas...</div>';
+            { const _rel = document.getElementById('perfilRelacoes'); if (_rel) { _rel.innerHTML = ''; _rel.classList.add('hidden'); } }
             
             // 2. Baixa os placares do Firebase SE a memória estiver vazia
             if (!window.h2hJogosCache) {
@@ -5262,6 +5299,7 @@ tipoFiltroRanking.addEventListener('change', () => {
 
             // 3. Com a memória cheia, calcula e exibe as medalhas reais
             containerBadges.innerHTML = calcularBadgesJogador(nome, vitorias, jogos, torneios, titulos);
+            try { renderizarRelacoes(nome); } catch (err) { console.log('Parceiro/rival indisponível:', err); }
             
             // Lógica do Histórico de Pontos
             let rankingNome = (document.getElementById('filtroVisualRanking').options[document.getElementById('filtroVisualRanking').selectedIndex] || {}).text;
